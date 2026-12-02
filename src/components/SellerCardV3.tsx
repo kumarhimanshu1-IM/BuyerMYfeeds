@@ -1,0 +1,294 @@
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { MapPin, Star, ShieldCheck, Check, Phone, MessageSquare, TrendingUp, ChevronRight, X } from 'lucide-react';
+import type { SellerCard, SellerProduct } from './SearchModal';
+import {
+  PAYMENT_PROTECTION_PHONE_PARAM,
+  PAYMENT_PROTECTION_URL,
+  RIBBON_TONE,
+  buildSpecView,
+  formatBuyersServed,
+  normalisePns,
+  sameValue,
+} from './SellerCardV2';
+
+// Seller card v3 (?card=v3): no product images. The product data is used to show why this seller
+// fits this buyer, mobile first:
+//   seller facts -> best-matching product (name, requirement-fit chips, price, catalog depth) ->
+//   social proof -> CTAs (the price enquiry is for that product)
+interface SellerCardV3Props {
+  seller: SellerCard;
+  ribbon?: string;
+  ribbonTone?: 'amber' | 'teal' | 'slate';
+}
+
+type Buyer = { question: string; answer: string }[];
+
+const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+const priceNum = (p: string) => Number(p.replace(/[^\d.]/g, '')) || 0;
+const inr = (n: number) => `₹ ${Math.round(n).toLocaleString('en-IN')}`;
+
+interface Fit { label: string; question: string; ok: boolean; }
+
+// For each spec the buyer filled: does this product cover it? (matched by spec name, else by value)
+function fitFor(specs: Record<string, string> | undefined, buyer: Buyer | undefined): Fit[] {
+  const entries = Object.entries(specs ?? {});
+  const used = new Set<string>();
+  const covers = (value: string, answer: string) => value.split(';').some(t => sameValue(t, answer));
+  const out: Fit[] = [];
+  for (const b of buyer ?? []) {
+    const nq = norm(b.question);
+    const byKey = entries.find(([k]) => { const nk = norm(k); return !used.has(k) && !!nq && !!nk && (nq === nk || nq.includes(nk) || nk.includes(nq)); });
+    let ok = false;
+    if (byKey) { used.add(byKey[0]); ok = covers(byKey[1], b.answer); }
+    else {
+      const byValue = entries.find(([k, v]) => !used.has(k) && covers(v, b.answer));
+      if (byValue) { used.add(byValue[0]); ok = true; }
+    }
+    out.push({ label: ok ? b.answer : b.question, question: b.question, ok });
+  }
+  return out.sort((a, b) => Number(b.ok) - Number(a.ok));
+}
+
+function CatalogSheet({ seller, items, order, focusIdx, onPick, onClose }: {
+  seller: SellerCard;
+  items: SellerProduct[];
+  order: number[];
+  focusIdx: number;
+  onPick: (n: number) => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return createPortal(
+    <div className="fixed inset-0 z-[10001] flex items-end justify-center bg-black/40 md:items-center" onClick={e => { e.stopPropagation(); onClose(); }}>
+      <div role="dialog" aria-label={`${seller.name} products`} className="flex max-h-[80vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl md:max-w-md md:rounded-2xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-slate-900">{seller.name}</p>
+            <p className="text-xs text-slate-500">{items.length} products · pick one to get its price</p>
+          </div>
+          <button type="button" aria-label="Close" onClick={onClose} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+        </div>
+        <ul className="divide-y divide-slate-100 overflow-y-auto">
+          {order.map(n => {
+            const it = items[n];
+            const specs = buildSpecView(it.specs, seller.buyerSpecs).slice(0, 3);
+            const hasP = it.price && it.price !== 'Ask for price';
+            return (
+              <li key={`${it.name}-${n}`} className={n === focusIdx ? 'bg-teal-50/50' : ''}>
+                <div className="flex items-start gap-3 px-4 py-3 text-left">
+                  <div className="min-w-0 flex-1">
+                    {it.url ? (
+                      <a href={it.url} target="_blank" rel="noopener noreferrer" className="line-clamp-2 text-xs font-semibold text-slate-800 hover:text-teal-700 hover:underline">{it.name}</a>
+                    ) : (
+                      <p className="line-clamp-2 text-xs font-semibold text-slate-800">{it.name}</p>
+                    )}
+                    <div className="mt-1 space-y-0.5 text-[11px] leading-snug">
+                      {specs.map(r => (
+                        <p key={r.key} className={`truncate ${r.match ? '-mx-1 rounded bg-teal-100 px-1 text-teal-800' : 'text-slate-600'}`}>
+                          {r.match && <Check className="mr-0.5 inline h-3 w-3" strokeWidth={3} />}
+                          <span className={r.match ? 'opacity-80' : 'text-slate-400'}>{r.key}:</span> <span className="font-medium">{r.value}</span>
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-shrink-0 flex-col items-end gap-1.5">
+                    <p className="text-sm font-bold text-teal-700">{hasP ? <>{it.price}<span className="text-[10px] font-semibold text-slate-500">{it.priceUnit}</span></> : <span className="text-xs font-semibold text-slate-500">Ask for price</span>}</p>
+                    <button type="button" onClick={() => onPick(n)} className="rounded-md border border-teal-600 px-2 py-0.5 text-[11px] font-semibold text-teal-700 hover:bg-teal-50">{n === focusIdx ? 'Selected' : 'Select'}</button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: SellerCardV3Props) {
+  const [callRevealed, setCallRevealed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [priceAsked, setPriceAsked] = useState(false);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  // Products in the buyer's category; a seller without catalog data contributes its primary product
+  const catalog = (seller.catalog ?? []).filter(p => p.name);
+  const items: SellerProduct[] = catalog.length > 0
+    ? catalog
+    : [{ name: seller.productName || seller.name, price: seller.askPrice ? 'Ask for price' : seller.price, priceUnit: seller.priceUnit, image: '', url: seller.paidUrl }];
+
+  const hasBuyerSpecs = (seller.buyerSpecs?.length ?? 0) > 0;
+  const fits = items.map(p => fitFor(p.specs, seller.buyerSpecs));
+  const matchCount = fits.map(f => f.filter(x => x.ok).length);
+
+  // Product shown on the card: most buyer specs covered; none covered -> lowest price
+  let autoIdx = 0;
+  const bestMatch = Math.max(...matchCount);
+  if (hasBuyerSpecs && bestMatch > 0) {
+    autoIdx = matchCount.indexOf(bestMatch);
+  } else {
+    let low = Infinity;
+    items.forEach((p, i) => { const v = priceNum(p.price); if (v > 0 && v < low) { low = v; autoIdx = i; } });
+  }
+  const focusIdx = picked ?? autoIdx;
+  const focus = items[focusIdx];
+  const focusFits = fits[focusIdx];
+  const tag = picked != null ? 'Your pick' : hasBuyerSpecs && bestMatch > 0 ? 'Best match' : items.length > 1 ? 'Lowest price' : null;
+
+  const shownFits = focusFits.slice(0, 4);
+  const extraFits = focusFits.length - shownFits.length;
+  const neutralSpecs = !hasBuyerSpecs ? Object.entries(focus.specs ?? {}).slice(0, 2) : [];
+  const hasPrice = focus.price && focus.price !== 'Ask for price';
+
+  // Catalog depth + price range across the seller's products
+  const prices = items.map(p => priceNum(p.price)).filter(v => v > 0);
+  const units = new Set(items.filter(p => priceNum(p.price) > 0).map(p => p.priceUnit));
+  const lo = prices.length ? Math.min(...prices) : 0;
+  const hi = prices.length ? Math.max(...prices) : 0;
+  const range = prices.length >= 2 && lo < hi ? `${inr(lo).replace('₹ ', '₹')} – ${inr(hi).replace('₹ ', '₹')}${units.size === 1 ? [...units][0] : ''}` : null;
+
+  const order = items.map((_, i) => i).sort((a, b) => matchCount[b] - matchCount[a] || a - b);
+
+  const buyersServed = formatBuyersServed(seller.matchHighlight);
+  const cityBuyers = seller.cityBuyers6m ?? 0;
+  const place = seller.buyerCity || 'your city';
+  const servedLine = buyersServed
+    ? <>{buyersServed}{cityBuyers > 0 && <>, <span className="font-semibold text-teal-700">{cityBuyers} in {place}</span></>}</>
+    : cityBuyers > 0 ? <span className="font-semibold text-teal-700">{cityBuyers} {cityBuyers === 1 ? 'buyer' : 'buyers'} served in {place}</span> : null;
+
+  const payPhone = normalisePns(seller.phone);
+  const payUrl = payPhone ? `${PAYMENT_PROTECTION_URL}&${PAYMENT_PROTECTION_PHONE_PARAM}=${payPhone}` : PAYMENT_PROTECTION_URL;
+
+  function handleCall(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (!callRevealed) { setCallRevealed(true); return; }
+    if (seller.phone) {
+      navigator.clipboard.writeText(seller.phone).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      });
+    }
+  }
+
+  const dot = <span className="text-slate-300">·</span>;
+  const nameClass = 'block min-w-0 truncate text-center text-[15px] font-bold leading-tight text-slate-900';
+
+  return (
+    <div className="relative flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm">
+      {ribbon && (
+        <span className={`absolute -top-2 left-3 rounded px-2 py-0.5 text-[10px] font-bold ${RIBBON_TONE[ribbonTone]}`}>{ribbon}</span>
+      )}
+
+      {/* Seller facts */}
+      {seller.paidUrl ? (
+        <a href={seller.paidUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} title={seller.name} className={`${nameClass} hover:text-teal-700 hover:underline underline-offset-2`}>{seller.name}</a>
+      ) : (
+        <h3 title={seller.name} className={nameClass}>{seller.name}</h3>
+      )}
+      <p className="mt-1 hidden items-center justify-center gap-1 text-xs text-slate-500 md:flex">
+        <MapPin className="h-3 w-3 flex-shrink-0" /><span className="truncate">{seller.city}</span>
+      </p>
+      <div className="mt-1 flex h-5 flex-nowrap items-center justify-center gap-x-2.5 whitespace-nowrap text-[11px] text-slate-600 md:mt-2 md:text-slate-700">
+        <span className="inline-flex min-w-0 items-center gap-0.5 md:hidden"><MapPin className="h-3 w-3 flex-shrink-0" /><span className="max-w-[80px] truncate">{seller.city}</span></span>
+        {seller.reviews > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+            <span className="font-semibold text-slate-700">{seller.rating.toFixed(1)}</span>
+            <span className="text-slate-400">({seller.reviews})</span>
+          </span>
+        )}
+        {seller.hasTrustSEAL && (
+          <span className="inline-flex items-center gap-1 font-semibold text-amber-700"><ShieldCheck className="h-3.5 w-3.5 text-amber-500" />TrustSEAL</span>
+        )}
+        {seller.responseRate ? (
+          <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3 text-teal-600" /><span className="font-semibold text-slate-700">{seller.responseRate}% response rate</span></span>
+        ) : null}
+      </div>
+      {seller.hasTrustSEAL && (
+        <div className="mt-1.5 flex justify-center">
+          <a href={payUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100">
+            <ShieldCheck className="h-3 w-3 flex-shrink-0" />₹5 Lac Payment Protection*
+          </a>
+        </div>
+      )}
+
+      {/* Best-matching product: name, requirement fit, price, catalog depth */}
+      <div className="mt-2.5 rounded-xl bg-slate-100/80 p-2.5 text-left">
+        {tag && <p className={`text-[10px] font-bold uppercase tracking-wide ${tag === 'Lowest price' ? 'text-slate-500' : 'text-teal-700'}`}>{tag}</p>}
+        <p className="truncate text-xs font-semibold text-slate-800">
+          {focus.url ? (
+            <a href={focus.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} title={focus.name} className="hover:text-teal-700 hover:underline underline-offset-2">{focus.name}</a>
+          ) : focus.name}
+        </p>
+        {(shownFits.length > 0 || neutralSpecs.length > 0) && (
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {shownFits.map(f => f.ok ? (
+              <span key={f.question} className="inline-flex max-w-full items-center gap-0.5 rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
+                <Check className="h-3 w-3 flex-shrink-0" strokeWidth={3} /><span className="truncate">{f.label}</span>
+              </span>
+            ) : (
+              <span key={f.question} title={`Ask the seller about ${f.question}`} className="inline-flex max-w-full items-center rounded-full bg-white px-2 py-0.5 text-[11px] text-slate-500 ring-1 ring-slate-200">
+                <span className="truncate">{f.label} ?</span>
+              </span>
+            ))}
+            {extraFits > 0 && <span className="px-1 py-0.5 text-[11px] text-slate-400">+{extraFits}</span>}
+            {neutralSpecs.map(([k, v]) => (
+              <span key={k} className="inline-flex max-w-full items-center rounded-full bg-white px-2 py-0.5 text-[11px] text-slate-600 ring-1 ring-slate-200"><span className="truncate">{k}: {v}</span></span>
+            ))}
+          </div>
+        )}
+        <div className="mt-2 flex items-end justify-between gap-2">
+          <p className="text-base font-bold leading-tight text-teal-700">
+            {hasPrice ? <>{focus.price}{focus.priceUnit ? <span className="text-xs font-semibold text-slate-500">{focus.priceUnit}</span> : null}</> : <span className="text-sm font-semibold text-slate-500">Ask for price</span>}
+          </p>
+        </div>
+        {items.length > 1 && (
+          <button type="button" onClick={e => { e.stopPropagation(); setSheetOpen(true); }} className="mt-1.5 flex w-full items-center justify-between gap-2 border-t border-slate-200 pt-1.5 text-left text-[11px] font-semibold text-teal-700">
+            <span className="truncate">{items.length} products{range ? <span className="font-medium text-slate-500"> · {range}</span> : null}</span>
+            <ChevronRight className="h-3.5 w-3.5 flex-shrink-0" />
+          </button>
+        )}
+      </div>
+
+      {/* Social proof */}
+      <div className="mt-2 flex min-h-[18px] items-center justify-center text-[11px] text-slate-700">
+        {servedLine && (
+          <p className="flex items-center justify-center gap-1 text-center leading-snug"><TrendingUp className="h-3 w-3 flex-shrink-0 text-slate-500" /><span>{servedLine}</span></p>
+        )}
+      </div>
+
+      {/* CTAs: the price enquiry is for the product shown above */}
+      <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] gap-2 pt-2.5">
+        <button
+          type="button"
+          onClick={e => { e.stopPropagation(); setPriceAsked(true); }}
+          disabled={priceAsked}
+          title={`Get price for ${focus.name}`}
+          className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold text-white transition-colors ${priceAsked ? 'bg-emerald-600' : 'bg-teal-600 hover:bg-teal-700'}`}
+        >
+          {priceAsked ? <><Check className="h-4 w-4 flex-shrink-0" strokeWidth={3} />Requested</> : <><MessageSquare className="h-4 w-4 flex-shrink-0" /><span className="truncate">Get price for {focus.name}</span></>}
+        </button>
+        <button
+          type="button"
+          onClick={handleCall}
+          className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-[13px] font-semibold transition-colors ${callRevealed ? `border-transparent text-white ${copied ? 'bg-emerald-600' : 'bg-slate-900 hover:bg-slate-800'}` : 'border-teal-600 bg-white text-teal-700 hover:bg-teal-50'}`}
+        >
+          <Phone className="h-4 w-4" />
+          {callRevealed ? (copied ? 'Copied' : seller.phone ?? 'Call') : 'Call'}
+        </button>
+      </div>
+
+      {sheetOpen && (
+        <CatalogSheet seller={seller} items={items} order={order} focusIdx={focusIdx} onPick={n => { setPicked(n); setPriceAsked(false); setSheetOpen(false); }} onClose={() => setSheetOpen(false)} />
+      )}
+    </div>
+  );
+}

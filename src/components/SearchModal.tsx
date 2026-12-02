@@ -9,6 +9,7 @@ import FindingBestMatchLoader, { EVAL_STAGE_COUNT } from './FindingBestMatchLoad
 import ConversationalCurated from './ConversationalCurated';
 import DesktopSearchSuggest from './DesktopSearchSuggest';
 import SellerCardV2 from './SellerCardV2';
+import SellerCardV3 from './SellerCardV3';
 import { fetchCityId } from '../utils/suggest';
 import { fetchMcatId } from '../utils/mcat';
 import { fetchSpecs } from '../utils/specs';
@@ -2562,7 +2563,10 @@ function ResultsCarousel({
 }
 
 // ?card=v2 swaps the results cards for the SellerCardV2 variant (for side-by-side trials).
-const USE_CARD_V2 = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('card') === 'v2';
+const CARD_PARAM = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('card') : null;
+// v3 shares v2's results layout (3.5-card strip, no Top Picks ribbons), only the card itself differs
+const USE_CARD_V3 = CARD_PARAM === 'v3';
+const USE_CARD_V2 = CARD_PARAM === 'v2' || USE_CARD_V3;
 
 export interface FinalResultCardProps {
   seller: SellerCard;
@@ -2585,6 +2589,7 @@ export interface FinalResultCardProps {
 }
 
 export function FinalResultCard(props: FinalResultCardProps) {
+  if (USE_CARD_V3) return <SellerCardV3 seller={props.seller} ribbon={props.ribbon} ribbonTone={props.ribbonTone} />;
   return USE_CARD_V2 ? <SellerCardV2 seller={props.seller} ribbon={props.ribbon} ribbonTone={props.ribbonTone} compact={props.v2Compact} /> : <FinalResultCardV1 {...props} />;
 }
 

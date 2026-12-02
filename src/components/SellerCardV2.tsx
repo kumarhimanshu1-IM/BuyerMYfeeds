@@ -19,7 +19,7 @@ interface SellerCardV2Props {
 }
 
 // Same rule as the original card's highlight line (hidden under 5 buyers), but shows the actual count.
-function formatBuyersServed(text: string | undefined): string | null {
+export function formatBuyersServed(text: string | undefined): string | null {
   if (!text) return null;
   const m = text.match(/^(\d+) buyers served in 6m$/);
   if (!m) return null;
@@ -32,7 +32,7 @@ const words = (t: string) => t.toLowerCase().replace(/[^a-z0-9.]+/g, ' ').trim()
 
 // Strict value match: identical, or one fully contains the other as whole words and the contained
 // part is at least 3 characters ("Half Bag (1/2)" covers "Half Bag"; "125 kVA" does NOT cover "1").
-function sameValue(a: string, b: string): boolean {
+export function sameValue(a: string, b: string): boolean {
   const wa = words(a), wb = words(b);
   if (!wa || !wb) return false;
   if (wa === wb) return true;
@@ -44,7 +44,7 @@ interface SpecRow { key: string; value: string; match: boolean; }
 
 // The product's own specs only. A spec whose value covers what the buyer picked (matched by spec
 // name first, else by value) is flagged and listed first; the rest keep their order, unhighlighted.
-function buildSpecView(specs: Record<string, string> | undefined, buyer: { question: string; answer: string }[] | undefined): SpecRow[] {
+export function buildSpecView(specs: Record<string, string> | undefined, buyer: { question: string; answer: string }[] | undefined): SpecRow[] {
   const entries = Object.entries(specs ?? {});
   const matched = new Set<string>();
   const hinted = new Set<string>();
@@ -67,13 +67,13 @@ function buildSpecView(specs: Record<string, string> | undefined, buyer: { quest
 }
 
 // BuyerMY payment safety page (opened from the green strip)
-const PAYMENT_PROTECTION_URL = 'https://buyer.indiamart.com/?utm_source=Desktop_BuyerMY&tabname=paymentsafety';
+export const PAYMENT_PROTECTION_URL = 'https://buyer.indiamart.com/?utm_source=Desktop_BuyerMY&tabname=paymentsafety';
 
 // Query-parameter the payment safety page reads the seller's number from (CONFIRM with the page owner)
-const PAYMENT_PROTECTION_PHONE_PARAM = 'pns';
+export const PAYMENT_PROTECTION_PHONE_PARAM = 'pns';
 
 // "+91-8047671894" / "918047671894" / "8047671894" -> "08047671894" (0 + 10-digit number); null if it isn't one
-function normalisePns(raw: string | undefined): string | null {
+export function normalisePns(raw: string | undefined): string | null {
   if (!raw) return null;
   let d = raw.replace(/\D/g, '');
   if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
@@ -84,7 +84,7 @@ function normalisePns(raw: string | undefined): string | null {
 // Spec rows shown under the active product
 const SPEC_ROWS = 3;
 
-const RIBBON_TONE: Record<string, string> = {
+export const RIBBON_TONE: Record<string, string> = {
   amber: 'bg-amber-500 text-white',
   teal: 'bg-teal-600 text-white',
   slate: 'bg-slate-600 text-white',
