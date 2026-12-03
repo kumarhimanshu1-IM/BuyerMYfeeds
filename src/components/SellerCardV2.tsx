@@ -26,6 +26,18 @@ export function PaymentProtectedLink({ href }: { href: string }) {
   );
 }
 
+// Tinted social-proof strip: leads with buyers from the buyer's own city, else the overall count
+export function BuyersServedStrip({ seller, className = '' }: { seller: SellerCard; className?: string }) {
+  const total = (() => { const m = (seller.matchHighlight ?? '').match(/^(\d+) buyers served in 6m$/); const n = m ? parseInt(m[1], 10) : 0; return n >= 5 ? n : 0; })();
+  const local = seller.cityBuyers6m ?? 0;
+  const city = seller.buyerCity;
+  let body: React.ReactNode = null;
+  if (local >= 3 && city) body = <><b className="font-bold">{local} buyers</b> from {city} in 6 months</>;
+  else if (total > 0) body = <><b className="font-bold">{total} buyers</b> served in 6 months</>;
+  if (!body) return null;
+  return <p className={`rounded-lg bg-emerald-50 px-3 py-1.5 text-center text-xs leading-snug text-emerald-900 ${className}`}>{body}</p>;
+}
+
 // Plain distance text ("182 km"); nothing when unknown or same city
 export function distanceText(seller: SellerCard): string | null {
   if (seller.hasDist === false) return null;
@@ -457,11 +469,7 @@ export default function SellerCardV2({ seller, compact = false }: SellerCardV2Pr
           {dots && <div className="mt-2.5">{dots}</div>}
         </div>
 
-        {servedLine && (
-          <p className="mt-2 flex items-center justify-center gap-1 text-center text-[11px] text-slate-700">
-            <span>{servedLine}</span>
-          </p>
-        )}
+        <BuyersServedStrip seller={seller} className="mt-2.5" />
 
         <div className="mt-3 grid grid-cols-2 gap-2">{bestPrice}{call}</div>
         {panel}
@@ -518,12 +526,8 @@ export default function SellerCardV2({ seller, compact = false }: SellerCardV2Pr
       </div>
 
       {/* 3. Why connect: buyers served, payment protection */}
-      <div className="mt-3 flex min-h-[36px] items-center justify-center text-xs text-slate-700">
-        {servedLine && (
-          <p className="flex items-center justify-center gap-1.5 text-center leading-snug">
-            <span>{servedLine}</span>
-          </p>
-        )}
+      <div className="mt-3 flex min-h-[36px] items-center justify-center">
+        <BuyersServedStrip seller={seller} className="w-full" />
       </div>
 
       <div className="mt-auto grid grid-cols-2 gap-2 pt-3">{bestPrice}{call}</div>

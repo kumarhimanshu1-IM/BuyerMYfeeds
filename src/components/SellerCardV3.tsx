@@ -5,6 +5,7 @@ import type { SellerCard, SellerProduct } from './SearchModal';
 import {
   PAYMENT_PROTECTION_PHONE_PARAM,
   PAYMENT_PROTECTION_URL,
+  BuyersServedStrip,
   CallLabel,
   PaymentProtectedLink,
   TrustSealMark,
@@ -289,9 +290,7 @@ export default function SellerCardV3({ seller }: SellerCardV3Props) {
       )}
 
       {/* Social proof: last line before the CTAs */}
-      {servedLine && (
-        <p className="mt-2.5 text-center text-[11px] leading-snug text-slate-700">{servedLine}</p>
-      )}
+      <BuyersServedStrip seller={seller} className="mt-3" />
 
       {/* CTAs: the price enquiry is for the product shown above */}
       <div className="mt-auto grid grid-cols-2 gap-2.5 pt-4">
