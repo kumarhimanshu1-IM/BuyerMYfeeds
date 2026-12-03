@@ -57,7 +57,12 @@ function fitFor(specs: Record<string, string> | undefined, buyer: Buyer | undefi
   return out.sort((a, b) => Number(b.ok) - Number(a.ok));
 }
 
-function CatalogSheet({ seller, items, order, focusIdx, onClose }: {
+function CatalogSheet({ seller, items, order, focusIdx, onClose, priceAsked, onBestPrice, callRevealed, copied, onCall }: {
+  priceAsked: boolean;
+  onBestPrice: (e: React.MouseEvent) => void;
+  callRevealed: boolean;
+  copied: boolean;
+  onCall: (e: React.MouseEvent) => void;
   seller: SellerCard;
   items: SellerProduct[];
   order: number[];
@@ -73,12 +78,22 @@ function CatalogSheet({ seller, items, order, focusIdx, onClose }: {
   return createPortal(
     <div className="fixed inset-0 z-[10001] flex items-end justify-center bg-black/40 md:items-center" onClick={e => { e.stopPropagation(); onClose(); }}>
       <div role="dialog" aria-label={`${seller.name} products`} className="flex max-h-[80vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl md:max-w-md md:rounded-2xl" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-slate-900">{seller.name}</p>
-            <p className="text-xs text-slate-500">{items.length} products</p>
+        <div className="border-b border-slate-100 px-4 py-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-slate-900">{seller.name}</p>
+              <p className="text-xs text-slate-500">{items.length} products</p>
+            </div>
+            <button type="button" aria-label="Close" onClick={onClose} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={onBestPrice} disabled={priceAsked} className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-colors ${priceAsked ? 'bg-emerald-600' : 'bg-teal-600 hover:bg-teal-700'}`}>
+              {priceAsked ? <><Check className="h-3.5 w-3.5" strokeWidth={3} />Requested</> : <><MessageSquare className="h-3.5 w-3.5" />Best Price</>}
+            </button>
+            <button type="button" onClick={onCall} className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${callRevealed ? `border-transparent text-white ${copied ? 'bg-emerald-600' : 'bg-slate-900 hover:bg-slate-800'}` : 'border-teal-600 bg-white text-teal-700 hover:bg-teal-50'}`}>
+              <Phone className="h-3.5 w-3.5" />{callRevealed ? (copied ? 'Copied' : seller.phone ?? 'Call') : 'Call'}
+            </button>
+          </div>
         </div>
         <ul className="divide-y divide-slate-100 overflow-y-auto">
           {order.map(n => {
@@ -312,7 +327,7 @@ export default function SellerCardV3({ seller }: SellerCardV3Props) {
       </div>
 
       {sheetOpen && (
-        <CatalogSheet seller={seller} items={items} order={order} focusIdx={focusIdx} onClose={() => setSheetOpen(false)} />
+        <CatalogSheet seller={seller} items={items} order={order} focusIdx={focusIdx} onClose={() => setSheetOpen(false)} priceAsked={priceAsked} onBestPrice={e => { e.stopPropagation(); setPriceAsked(true); }} callRevealed={callRevealed} copied={copied} onCall={handleCall} />
       )}
     </div>
   );
