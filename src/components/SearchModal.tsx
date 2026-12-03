@@ -2448,8 +2448,8 @@ function ResultsCarousel({
       </div>
 
       {/* Desktop — 4 cards per page, with edge-overlay nav arrows on whichever side has more */}
-      <div className="hidden md:block px-3 pb-2 flex-shrink-0">
-        {USE_CARD_V2 ? (
+      <div className="hidden md:block px-3 pt-3 pb-2 flex-shrink-0">
+        {USE_CARD_V2 || tieredMode ? (
           <div className="relative">
             {!stripEdge.start && (
               <button
@@ -2822,7 +2822,7 @@ function FinalResultCardV1({ seller, priceRequested, onAskPrice, ribbon, ribbonT
         })()}
 
         {/* CTAs */}
-        <div className="flex items-center gap-1.5 mt-auto pt-1.5">
+        <div className="flex items-stretch gap-1.5 mt-auto pt-1.5">
           <button
             type="button"
             onClick={callRevealed ? handleCollapsedEnquiryClick : advanceCta}
@@ -2831,7 +2831,7 @@ function FinalResultCardV1({ seller, priceRequested, onAskPrice, ribbon, ribbonT
             } ${ctaStage === 'chat' ? 'bg-slate-900 hover:bg-slate-800' : ctaStage === 'confirmed' ? 'bg-emerald-600 cursor-default' : 'bg-teal-600 hover:bg-teal-700'}`}
           >
             <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${ctaStage === 'idle' ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'}`}>
-              {callRevealed ? <><Send className="w-3 h-3 flex-shrink-0" />Enquiry</> : 'Send Enquiry'}
+              {callRevealed ? <><Send className="w-3 h-3 flex-shrink-0" />Enquiry</> : 'Best Price'}
             </span>
             <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${ctaStage === 'confirmed' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
               <Check className="w-3 h-3 flex-shrink-0" strokeWidth={3} />{isAskPrice ? 'Requested' : 'Sent'}
@@ -2851,8 +2851,8 @@ function FinalResultCardV1({ seller, priceRequested, onAskPrice, ribbon, ribbonT
             }`}
             title="Call seller"
           >
-            <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${!callRevealed ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'}`}>
-              <Phone className="w-3 h-3 text-emerald-600" />Call Now
+            <span className={`absolute inset-0 flex flex-col items-center justify-center leading-tight transition-all duration-200 ${!callRevealed ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'}`}>
+              <span className="flex items-center gap-1"><Phone className="w-3 h-3 text-emerald-600" />Call Now</span>{seller.responseRate ? <span className="text-[9px] font-medium opacity-80">{seller.responseRate}% calls picked</span> : null}
             </span>
             <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${callRevealed && !copied ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
               <Phone className="w-3 h-3 flex-shrink-0 text-white" /><span className="truncate">{seller.phone}</span>
@@ -2860,7 +2860,7 @@ function FinalResultCardV1({ seller, priceRequested, onAskPrice, ribbon, ribbonT
             <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${copied ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
               <Check className="w-3 h-3 flex-shrink-0" strokeWidth={3} />Copied!
             </span>
-            <span className="invisible flex items-center gap-1"><Phone className="w-3 h-3" />placeholder</span>
+            <span className="invisible flex flex-col items-center leading-tight"><span className="flex items-center gap-1"><Phone className="w-3 h-3" />placeholder</span>{seller.responseRate ? <span className="text-[9px]">x</span> : null}</span>
           </button>
         </div>
       </div>
@@ -2978,7 +2978,7 @@ function NearestSupplierCard({ seller, onAskPrice, hideDistance = false }: Neare
           } ${ctaStage === 'chat' ? 'bg-slate-900 hover:bg-slate-800' : ctaStage === 'confirmed' ? 'bg-emerald-600 cursor-default' : 'bg-teal-600 hover:bg-teal-700'}`}
         >
           <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${ctaStage === 'idle' ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'}`}>
-            {callRevealed ? <><Send className="h-2.5 w-2.5 flex-shrink-0" />Enquiry</> : 'Send Enquiry'}
+            {callRevealed ? <><Send className="h-2.5 w-2.5 flex-shrink-0" />Enquiry</> : 'Best Price'}
           </span>
           <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${ctaStage === 'confirmed' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
             <Check className="h-2.5 w-2.5 flex-shrink-0" strokeWidth={3} />{isAskPrice ? 'Requested' : 'Sent'}
@@ -2999,8 +2999,8 @@ function NearestSupplierCard({ seller, onAskPrice, hideDistance = false }: Neare
           }`}
           title="Call seller"
         >
-          <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${!callRevealed ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'}`}>
-            <Phone className="h-2.5 w-2.5 text-emerald-600" />Call Now
+          <span className={`absolute inset-0 flex flex-col items-center justify-center leading-tight transition-all duration-200 ${!callRevealed ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'}`}>
+            <span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5 text-emerald-600" />Call Now</span>{seller.responseRate ? <span className="text-[9px] font-medium opacity-80">{seller.responseRate}% calls picked</span> : null}
           </span>
           <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${callRevealed && !copied ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
             <Phone className="h-2.5 w-2.5 flex-shrink-0 text-white" /><span className="truncate">{seller.phone}</span>
@@ -3008,7 +3008,7 @@ function NearestSupplierCard({ seller, onAskPrice, hideDistance = false }: Neare
           <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${copied ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
             <Check className="h-2.5 w-2.5 flex-shrink-0" strokeWidth={3} />Copied!
           </span>
-          <span className="invisible flex items-center gap-1"><Phone className="h-2.5 w-2.5" />placeholder</span>
+          <span className="invisible flex flex-col items-center leading-tight"><span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5" />placeholder</span>{seller.responseRate ? <span className="text-[9px]">x</span> : null}</span>
         </button>
       </span>
     </div>
@@ -3158,7 +3158,7 @@ function SellerCardItem({ seller, isFavourite, isBestMatch, onToggleFavourite, p
           >
             {/* idle */}
             <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${ctaStage === 'idle' ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'}`}>
-              {callRevealed ? <><Send className="w-2.5 h-2.5 flex-shrink-0" />Enquiry</> : 'Send Enquiry'}
+              {callRevealed ? <><Send className="w-2.5 h-2.5 flex-shrink-0" />Enquiry</> : 'Best Price'}
             </span>
             {/* confirmed */}
             <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${ctaStage === 'confirmed' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
@@ -3182,8 +3182,8 @@ function SellerCardItem({ seller, isFavourite, isBestMatch, onToggleFavourite, p
             title="Call seller"
           >
             {/* Call Now state */}
-            <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${!callRevealed ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'}`}>
-              <Phone className="w-2.5 h-2.5 text-emerald-600" />Call Now
+            <span className={`absolute inset-0 flex flex-col items-center justify-center leading-tight transition-all duration-200 ${!callRevealed ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'}`}>
+              <span className="flex items-center gap-1"><Phone className="w-2.5 h-2.5 text-emerald-600" />Call Now</span>{seller.responseRate ? <span className="text-[9px] font-medium opacity-80">{seller.responseRate}% calls picked</span> : null}
             </span>
             {/* Phone number state */}
             <span className={`absolute inset-0 flex items-center justify-center gap-1 transition-all duration-200 ${callRevealed && !copied ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
@@ -3194,7 +3194,7 @@ function SellerCardItem({ seller, isFavourite, isBestMatch, onToggleFavourite, p
               <Check className="w-2.5 h-2.5 flex-shrink-0" strokeWidth={3} />Copied!
             </span>
             {/* invisible spacer */}
-            <span className="invisible flex items-center gap-1"><Phone className="w-2.5 h-2.5" />placeholder</span>
+            <span className="invisible flex flex-col items-center leading-tight"><span className="flex items-center gap-1"><Phone className="w-2.5 h-2.5" />placeholder</span>{seller.responseRate ? <span className="text-[9px]">x</span> : null}</span>
           </button>
         </div>
       </div>
