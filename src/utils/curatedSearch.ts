@@ -221,10 +221,56 @@ export async function createCuratedSearchJob(
   }
 }
 
+// Newer pipeline output: nearest sellers (within 200 km) and overall top sellers as separate lists.
+// `message` is null when the pipeline found no nearest sellers; undefined when the key is absent.
+export interface TieredResults {
+  nearest: CuratedSeller[];
+  overall: CuratedSeller[];
+  message: string | null | undefined;
+}
+
 export type JobStatusResult =
   | { status: 'pending' }
-  | { status: 'done'; sellers: CuratedSeller[] }
+  | { status: 'done'; sellers: CuratedSeller[]; tiered?: TieredResults }
   | { status: 'error' };
+
+// Depth-first lookup of a key anywhere in the (small) response object
+function findKey(raw: unknown, key: string, depth = 0): { found: boolean; value: unknown } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || depth > 4) return { found: false, value: undefined };
+  const obj = raw as Record<string, unknown>;
+  if (key in obj) return { found: true, value: obj[key] };
+  for (const v of Object.values(obj)) {
+    const r = findKey(v, key, depth + 1);
+    if (r.found) return r;
+  }
+  return { found: false, value: undefined };
+}
+
+function sellerKey(s: CuratedSeller): string {
+  return String(s.seller_id ?? s.glusrid ?? s.pns ?? s.companyname ?? s.title ?? '');
+}
+
+function extractTiered(raw: unknown): TieredResults | undefined {
+  const nearest = findKey(raw, 'top_nearest_sellers');
+  const overall = findKey(raw, 'top_overall_sellers');
+  if (!nearest.found && !overall.found) return undefined;
+  const msg = findKey(raw, 'top_nearest_message');
+  return {
+    nearest: Array.isArray(nearest.value) ? (nearest.value as CuratedSeller[]) : [],
+    overall: Array.isArray(overall.value) ? (overall.value as CuratedSeller[]) : [],
+    message: msg.found ? (msg.value == null || msg.value === '' ? null : String(msg.value)) : undefined,
+  };
+}
+
+function doneResult(data: unknown): JobStatusResult {
+  const tiered = extractTiered(data);
+  let sellers = extractSellerList(data) ?? [];
+  if (sellers.length === 0 && tiered) {
+    const seen = new Set<string>();
+    sellers = [...tiered.nearest, ...tiered.overall].filter(s => { const k = sellerKey(s); if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  return { status: 'done', sellers, tiered };
+}
 
 function extractSellerList(raw: unknown): CuratedSeller[] | null {
   if (Array.isArray(raw)) return raw as CuratedSeller[];
@@ -302,11 +348,11 @@ export async function fetchCuratedSearchStatus(
         console.error('[curated search] job failed', obj.result);
         return { status: 'error' };
       }
-      return { status: 'done', sellers: extractSellerList(data) ?? [] };
+      return doneResult(data);
     }
 
     const sellers = extractSellerList(data);
-    if (sellers && sellers.length > 0) return { status: 'done', sellers };
+    if (sellers && sellers.length > 0) return doneResult(data);
 
     const flag = extractStatusFlag(data);
     if (flag && ['failed', 'error', 'cancelled'].includes(flag)) return { status: 'error' };

@@ -16,6 +16,7 @@ import { fetchSpecs } from '../utils/specs';
 import {
   createCuratedSearchJob,
   fetchCuratedSearchStatus,
+  type TieredResults,
   CuratedSeller,
   SpecAnswer,
 } from '../utils/curatedSearch';
@@ -550,6 +551,8 @@ const [localOnly, setLocalOnly] = useState(false);
   });
 
   const [nearbySellers, setNearbySellers] = useState<SellerCard[]>([]);
+  // v2/v3 results: shown when the pipeline found no sellers within 200 km (top_nearest_message is null)
+  const [nearestNotice, setNearestNotice] = useState<string | null>(null);
   const displayedSellers = sellers.slice(0, visibleCount);
   const hasMoreSellers = visibleCount < sellers.length;
   const noResults = bestMatchId !== null && !isFinding && displayedSellers.length === 0;
@@ -659,6 +662,7 @@ const [localOnly, setLocalOnly] = useState(false);
   function handleBackToSearch() {
     setTopPicks([]);
     setNearbySellers([]);
+    setNearestNotice(null);
     setBestMatchId(null);
     setMatchedFilters([]);
     setMatchedCity('');
@@ -701,7 +705,8 @@ const [localOnly, setLocalOnly] = useState(false);
     setCuratedError(null);
     // Buyer already told us they only want nearby sellers — land them on the
     // Nearest tab instead of Best Match, so the curated screen matches that intent.
-    setShowNearby(localOnly);
+    setShowNearby(!USE_CARD_V2 && localOnly);
+    setNearestNotice(null);
 
     const specifications: SpecAnswer[] = specSections
       .filter(section => section.id !== 'quantity')
@@ -753,6 +758,7 @@ const [localOnly, setLocalOnly] = useState(false);
     }
 
     let finalSellers: CuratedSeller[] = [];
+    let tiered: TieredResults | undefined;
     let pollTimedOut = false;
     let pollErrored = !jobId;
 
@@ -769,6 +775,7 @@ const [localOnly, setLocalOnly] = useState(false);
           const result = await fetchCuratedSearchStatus(jobId);
           if (result.status === 'done') {
             finalSellers = result.sellers;
+            tiered = result.tiered;
             break;
           }
           if (result.status === 'error') {
@@ -817,16 +824,36 @@ const [localOnly, setLocalOnly] = useState(false);
       // Nearby Sellers: ranked by distance (dist_km) from the same response.
       const rankedByDistance = [...finalSellers].sort((a, b) => (a.dist_km ?? 0) - (b.dist_km ?? 0));
 
-      const mapped = mapCuratedSellersToCards(rankedByRank, mcatId, specifications, cityForThisRun);
-      if (mapped.length > 0) {
-        mapped[0] = { ...mapped[0], isBestMatch: true };
+      // v2/v3 with the newer pipeline output: top_nearest_sellers first; fewer than 5 -> top up from
+      // top_overall_sellers (no duplicates); at most 6 cards. No tabs.
+      let mapped: SellerCard[];
+      let mappedNearby: SellerCard[];
+      if (USE_CARD_V2 && tiered) {
+        const MAX_CARDS = 6;
+        const picks = tiered.nearest.slice(0, MAX_CARDS);
+        if (tiered.nearest.length < 5) {
+          const seen = new Set(picks.map(s => String(s.seller_id ?? s.glusrid ?? s.pns ?? s.companyname ?? s.title ?? '')));
+          for (const o of tiered.overall) {
+            if (picks.length >= MAX_CARDS) break;
+            const k = String(o.seller_id ?? o.glusrid ?? o.pns ?? o.companyname ?? o.title ?? '');
+            if (!seen.has(k)) { picks.push(o); seen.add(k); }
+          }
+        }
+        mapped = mapCuratedSellersToCards(picks, mcatId, specifications, cityForThisRun);
+        mappedNearby = [];
+        setNearestNotice(tiered.message === null ? 'No sellers found within 200 km. Showing top overall sellers.' : null);
+      } else {
+        mapped = mapCuratedSellersToCards(rankedByRank, mcatId, specifications, cityForThisRun);
+        if (mapped.length > 0) {
+          mapped[0] = { ...mapped[0], isBestMatch: true };
+        }
+        mappedNearby = mapCuratedSellersToCards(rankedByDistance, mcatId, specifications, cityForThisRun);
       }
-      const mappedNearby = mapCuratedSellersToCards(rankedByDistance, mcatId, specifications, cityForThisRun);
 
       setSellers(mapped);
       setTopPicks(mapped);
       setNearbySellers(mappedNearby);
-      setBestMatchId(mapped[0]?.id ?? null);
+      setBestMatchId(USE_CARD_V2 && tiered ? null : (mapped[0]?.id ?? null));
       setMatchedFilters(filtersForThisRun);
       setMatchedCity(cityForThisRun);
       setVisibleCount(9);
@@ -1297,6 +1324,7 @@ const [localOnly, setLocalOnly] = useState(false);
               <ResultsCarousel
                 topPicks={topPicks}
                 nearbySellers={nearbySellers}
+                notice={nearestNotice}
                 showNearby={showNearby}
                 setShowNearby={setShowNearby}
                 bestMatchId={bestMatchId}
@@ -1971,6 +1999,7 @@ function SpecFilterList({
 }
 
 interface ResultsCarouselProps {
+  notice?: string | null;
   topPicks: SellerCard[];
   nearbySellers: SellerCard[];
   showNearby: boolean;
@@ -2027,7 +2056,7 @@ const FEEDBACK_QUESTION: Record<FeedbackVote, string> = {
 };
 
 function ResultsCarousel({
-  topPicks, nearbySellers, showNearby, setShowNearby,
+  notice, topPicks, nearbySellers, showNearby, setShowNearby,
   bestMatchId, priceRequestedIds, setPriceRequestedIds,
   quantityValue, quantityUnit, quantityUnits,
   setQuantityValue, setQuantityUnit, resultSpecChips,
@@ -2303,7 +2332,12 @@ function ResultsCarousel({
         </div>
       )}
 
-      {/* Line 3 — Top Picks / Nearby Sellers toggle */}
+      {/* Line 3 — Top Picks / Nearby Sellers toggle (v2/v3: no toggle, only the fallback notice) */}
+      {USE_CARD_V2 ? (
+        notice ? (
+          <p className="mx-4 mt-2 flex-shrink-0 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">{notice}</p>
+        ) : null
+      ) : (
       <div className="flex-shrink-0 px-4 pt-2 pb-2 flex items-center justify-start md:justify-between gap-2">
         <div className="flex items-center rounded-full bg-slate-100 p-0.5 text-xs md:text-[11px] font-semibold">
           <button
@@ -2325,6 +2359,7 @@ function ResultsCarousel({
         </div>
 
       </div>
+      )}
 
       {/* Msite — full list, single column, plain scroll (no pager) */}
       <div className={`md:hidden px-3 pb-3 ${USE_CARD_V2 ? 'pt-3' : ''} flex-1 overflow-y-auto scrollbar-hide`}>
