@@ -26,6 +26,14 @@ type Buyer = { question: string; answer: string }[];
 
 const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
 const priceNum = (p: string) => Number(p.replace(/[^\d.]/g, '')) || 0;
+// Compact Indian-style amount for tight rows: 20000 -> ₹20K, 1500000 -> ₹15L, 25000000 -> ₹2.5Cr
+const short = (n: number) => {
+  const f = (v: number) => String(Math.round(v * 10) / 10);
+  if (n >= 1e7) return `₹${f(n / 1e7)}Cr`;
+  if (n >= 1e5) return `₹${f(n / 1e5)}L`;
+  if (n >= 1e3) return `₹${f(n / 1e3)}K`;
+  return `₹${Math.round(n)}`;
+};
 const inr = (n: number) => `₹ ${Math.round(n).toLocaleString('en-IN')}`;
 
 interface Fit { label: string; question: string; ok: boolean; }
@@ -244,12 +252,12 @@ export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: Se
           </div>
         )}
         <div className="mt-1 flex items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-base font-bold leading-tight text-teal-700">
+          <p className="min-w-0 flex-shrink truncate text-base font-bold leading-tight text-teal-700">
             {hasPrice ? <>{focus.price}{focus.priceUnit ? <span className="text-xs font-semibold text-slate-500">{focus.priceUnit}</span> : null}</> : <span className="text-sm font-semibold text-slate-500">Ask for price</span>}
           </p>
           {items.length > 1 && (
             <button type="button" onClick={e => { e.stopPropagation(); setSheetOpen(true); }} title={range ?? undefined} className="inline-flex flex-shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px] font-semibold text-teal-700">
-              {items.length} products<ChevronRight className="h-3.5 w-3.5" />
+              {items.length} products{prices.length >= 2 && lo < hi ? <span className="font-medium text-slate-500"> · {short(lo)}–{short(hi)}</span> : null}<ChevronRight className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
