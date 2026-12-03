@@ -212,23 +212,29 @@ export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: Se
           <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3 text-teal-600" /><span className="font-semibold text-slate-700">{seller.responseRate}% calls picked</span></span>
         ) : null}
       </div>
-      {seller.hasTrustSEAL && (
-        <div className="mt-1.5 flex justify-center">
-          <a href={payUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100">
-            <ShieldCheck className="h-3 w-3 flex-shrink-0" />₹5 Lac Payment Protection*
-          </a>
-        </div>
+      {/* Trust line: payment protection + social proof in one tight line */}
+      {(seller.hasTrustSEAL || servedLine) && (
+        <p className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[11px] leading-snug text-slate-600">
+          {seller.hasTrustSEAL && (
+            <a href={payUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline underline-offset-2">
+              <ShieldCheck className="h-3 w-3 flex-shrink-0" />₹5 Lac payment protected*
+            </a>
+          )}
+          {servedLine && (
+            <span className="inline-flex items-center gap-1"><TrendingUp className="h-3 w-3 flex-shrink-0 text-slate-500" /><span>{servedLine}</span></span>
+          )}
+        </p>
       )}
 
-      {/* Best-matching product: name, requirement fit, price, catalog depth */}
-      <div className="mt-2.5 rounded-xl bg-slate-100/80 p-2.5 text-left">
+      {/* Best-matching product: name, requirement fit, price + catalog depth on one row */}
+      <div className="mt-2 border-t border-slate-100 pt-2 text-left">
         <p className="truncate text-xs font-semibold text-slate-800">
           {focus.url ? (
             <a href={focus.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} title={focus.name} className="hover:text-teal-700 hover:underline underline-offset-2">{focus.name}</a>
           ) : focus.name}
         </p>
         {shownFits.length > 0 && (
-          <div className="mt-1.5 flex flex-wrap gap-1">
+          <div className="mt-1 flex flex-wrap gap-1">
             {shownFits.map(f => (
               <span key={f.question} className="inline-flex max-w-full items-center gap-0.5 rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
                 <Check className="h-3 w-3 flex-shrink-0" strokeWidth={3} /><span className="truncate">{f.label}</span>
@@ -237,41 +243,33 @@ export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: Se
             {extraFits > 0 && <span className="px-1 py-0.5 text-[11px] text-slate-400">+{extraFits}</span>}
           </div>
         )}
-        <div className="mt-2 flex items-end justify-between gap-2">
-          <p className="text-base font-bold leading-tight text-teal-700">
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-base font-bold leading-tight text-teal-700">
             {hasPrice ? <>{focus.price}{focus.priceUnit ? <span className="text-xs font-semibold text-slate-500">{focus.priceUnit}</span> : null}</> : <span className="text-sm font-semibold text-slate-500">Ask for price</span>}
           </p>
+          {items.length > 1 && (
+            <button type="button" onClick={e => { e.stopPropagation(); setSheetOpen(true); }} title={range ?? undefined} className="inline-flex flex-shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px] font-semibold text-teal-700">
+              {items.length} products<ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
-        {items.length > 1 && (
-          <button type="button" onClick={e => { e.stopPropagation(); setSheetOpen(true); }} className="mt-1.5 flex w-full items-center justify-between gap-2 border-t border-slate-200 pt-1.5 text-left text-[11px] font-semibold text-teal-700">
-            <span className="truncate">{items.length} products{range ? <span className="font-medium text-slate-500"> · {range}</span> : null}</span>
-            <ChevronRight className="h-3.5 w-3.5 flex-shrink-0" />
-          </button>
-        )}
-      </div>
-
-      {/* Social proof */}
-      <div className="mt-2 flex min-h-[18px] items-center justify-center text-[11px] text-slate-700">
-        {servedLine && (
-          <p className="flex items-center justify-center gap-1 text-center leading-snug"><TrendingUp className="h-3 w-3 flex-shrink-0 text-slate-500" /><span>{servedLine}</span></p>
-        )}
       </div>
 
       {/* CTAs: the price enquiry is for the product shown above */}
-      <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] gap-2 pt-2.5">
+      <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] gap-2 pt-2">
         <button
           type="button"
           onClick={e => { e.stopPropagation(); setPriceAsked(true); }}
           disabled={priceAsked}
           title={`Best price for ${focus.name}`}
-          className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold text-white transition-colors ${priceAsked ? 'bg-emerald-600' : 'bg-teal-600 hover:bg-teal-700'}`}
+          className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-white transition-colors ${priceAsked ? 'bg-emerald-600' : 'bg-teal-600 hover:bg-teal-700'}`}
         >
           {priceAsked ? <><Check className="h-4 w-4 flex-shrink-0" strokeWidth={3} />Requested</> : <><MessageSquare className="h-4 w-4 flex-shrink-0" />Best Price</>}
         </button>
         <button
           type="button"
           onClick={handleCall}
-          className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-[13px] font-semibold transition-colors ${callRevealed ? `border-transparent text-white ${copied ? 'bg-emerald-600' : 'bg-slate-900 hover:bg-slate-800'}` : 'border-teal-600 bg-white text-teal-700 hover:bg-teal-50'}`}
+          className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition-colors ${callRevealed ? `border-transparent text-white ${copied ? 'bg-emerald-600' : 'bg-slate-900 hover:bg-slate-800'}` : 'border-teal-600 bg-white text-teal-700 hover:bg-teal-50'}`}
         >
           <Phone className="h-4 w-4" />
           {callRevealed ? (copied ? 'Copied' : seller.phone ?? 'Call') : 'Call'}
