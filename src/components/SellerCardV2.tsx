@@ -31,8 +31,10 @@ export function BuyersServedStrip({ seller, className = '' }: { seller: SellerCa
   const total = (() => { const m = (seller.matchHighlight ?? '').match(/^(\d+) buyers served in 6m$/); const n = m ? parseInt(m[1], 10) : 0; return n >= 5 ? n : 0; })();
   const local = seller.cityBuyers6m ?? 0;
   const city = seller.buyerCity;
+  const hasLocal = local > 0 && !!city;
   let body: React.ReactNode = null;
-  if (local >= 3 && city) body = <><b className="font-bold">{local} buyers</b> from {city} in 6 months</>;
+  if (hasLocal && total > 0) body = <><b className="font-bold">{local} buyers</b> from {city} · <b className="font-bold">{total}</b> overall in 6 months</>;
+  else if (hasLocal) body = <><b className="font-bold">{local} {local === 1 ? 'buyer' : 'buyers'}</b> from {city} in 6 months</>;
   else if (total > 0) body = <><b className="font-bold">{total} buyers</b> served in 6 months</>;
   if (!body) return null;
   return <p className={`rounded-lg bg-emerald-50 px-3 py-1.5 text-center text-xs leading-snug text-emerald-900 ${className}`}>{body}</p>;
