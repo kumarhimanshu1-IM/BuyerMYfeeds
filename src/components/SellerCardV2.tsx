@@ -90,11 +90,14 @@ export const RIBBON_TONE: Record<string, string> = {
   slate: 'bg-slate-600 text-white',
 };
 
-function CatalogPanel({ seller, items, activeIdx, onPick, onClose }: {
+function CatalogPanel({ seller, items, onClose, priceAsked, onBestPrice, callRevealed, copied, onCall }: {
+  priceAsked: boolean;
+  onBestPrice: (e: React.MouseEvent) => void;
+  callRevealed: boolean;
+  copied: boolean;
+  onCall: (e: React.MouseEvent) => void;
   seller: SellerCard;
   items: SellerProduct[];
-  activeIdx: number;
-  onPick: (n: number) => void;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -111,23 +114,37 @@ function CatalogPanel({ seller, items, activeIdx, onPick, onClose }: {
         className="flex max-h-[80vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl md:max-w-md md:rounded-2xl"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-slate-900">{seller.name}</p>
-            <p className="text-xs text-slate-500">{items.length} products in this category</p>
+        <div className="border-b border-slate-100 px-4 py-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-slate-900">{seller.name}</p>
+              <p className="text-xs text-slate-500">{items.length} products</p>
+            </div>
+            <button type="button" aria-label="Close" onClick={onClose} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={onBestPrice} disabled={priceAsked} className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-colors ${priceAsked ? 'bg-emerald-600' : 'bg-teal-600 hover:bg-teal-700'}`}>
+              {priceAsked ? <><Check className="h-3.5 w-3.5" strokeWidth={3} />Requested</> : <><MessageSquare className="h-3.5 w-3.5" />Best Price</>}
+            </button>
+            <button type="button" onClick={onCall} className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${callRevealed ? `border-transparent text-white ${copied ? 'bg-emerald-600' : 'bg-slate-900 hover:bg-slate-800'}` : 'border-teal-600 bg-white text-teal-700 hover:bg-teal-50'}`}>
+              <Phone className="h-3.5 w-3.5" />{callRevealed ? (copied ? 'Copied' : seller.phone ?? 'Call') : 'Call'}
+            </button>
+          </div>
         </div>
         <ul className="divide-y divide-slate-100 overflow-y-auto">
           {items.map((it, n) => {
             const specs = buildSpecView(it.specs, seller.buyerSpecs).slice(0, 3);
             const hasP = it.price && it.price !== 'Ask for price';
             return (
-              <li key={`${it.name}-${n}`} className={n === activeIdx ? 'bg-teal-50/50' : ''}>
+              <li key={`${it.name}-${n}`}>
                 <div className="flex w-full items-start gap-3 px-4 py-3 text-left">
-                  <button type="button" onClick={() => onPick(n)} className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg bg-slate-50" aria-label={`Show ${it.name} on the card`}>
-                    <img src={it.image} alt="" className="h-full w-full object-contain" loading="lazy" />
-                  </button>
+                  {(() => {
+                    const img = <img src={it.image} alt="" className="h-full w-full object-contain" loading="lazy" />;
+                    const box = 'flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-100 bg-slate-50';
+                    return it.url
+                      ? <a href={it.url} target="_blank" rel="noopener noreferrer" aria-label={it.name} className={box}>{img}</a>
+                      : <div className={box}>{img}</div>;
+                  })()}
                   <div className="min-w-0 flex-1">
                     {it.url ? (
                       <a href={it.url} target="_blank" rel="noopener noreferrer" className="line-clamp-2 text-xs font-semibold text-slate-800 hover:text-teal-700 hover:underline">{it.name}</a>
@@ -136,16 +153,21 @@ function CatalogPanel({ seller, items, activeIdx, onPick, onClose }: {
                     )}
                     <div className="mt-1 space-y-0.5 text-[11px] leading-snug">
                       {specs.map(r => (
-                        <p key={r.key} className={`truncate ${r.match ? 'rounded bg-teal-100 px-1 text-teal-800' : 'text-slate-600'}`}>
-                          {r.match && <Check className="mr-0.5 inline h-3 w-3" strokeWidth={3} />}
-                          <span className={r.match ? 'opacity-80' : 'text-slate-400'}>{r.key}:</span> <span className="font-medium">{r.value}</span>
+                        <p key={r.key} className="truncate">
+                          {r.match ? (
+                            <span className="inline-flex max-w-full items-center rounded bg-teal-100 px-1 py-px text-teal-800">
+                              <Check className="mr-0.5 h-3 w-3 flex-shrink-0" strokeWidth={3} />
+                              <span className="truncate"><span className="opacity-80">{r.key}:</span> <span className="font-semibold">{r.value}</span></span>
+                            </span>
+                          ) : (
+                            <span className="text-slate-600"><span className="text-slate-400">{r.key}:</span> <span className="font-medium">{r.value}</span></span>
+                          )}
                         </p>
                       ))}
                     </div>
                   </div>
-                  <div className="flex flex-shrink-0 flex-col items-end gap-1.5">
+                  <div className="flex flex-shrink-0 flex-col items-end">
                     <p className="text-sm font-bold text-teal-700">{hasP ? <>{it.price}<span className="text-[10px] font-semibold text-slate-500">{it.priceUnit}</span></> : <span className="text-xs font-semibold text-slate-500">Ask for price</span>}</p>
-                    <button type="button" onClick={() => onPick(n)} className="rounded-md border border-teal-600 px-2 py-0.5 text-[11px] font-semibold text-teal-700 hover:bg-teal-50">{n === activeIdx ? 'Showing' : 'Show'}</button>
                   </div>
                 </div>
               </li>
@@ -286,9 +308,12 @@ export default function SellerCardV2({ seller, ribbon, ribbonTone = 'teal', comp
     <CatalogPanel
       seller={seller}
       items={items}
-      activeIdx={idx}
-      onPick={n => { select(n); setPanelOpen(false); }}
       onClose={() => setPanelOpen(false)}
+      priceAsked={priceAsked}
+      onBestPrice={e => { e.stopPropagation(); setPriceAsked(true); }}
+      callRevealed={callRevealed}
+      copied={copied}
+      onCall={handleCall}
     />
   );
 
