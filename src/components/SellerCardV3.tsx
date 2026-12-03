@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MapPin, Star, ShieldCheck, Check, Phone, MessageSquare, TrendingUp, ChevronRight, X, Package } from 'lucide-react';
+import { MapPin, Star, Check, Phone, MessageSquare, ChevronRight, X, Package } from 'lucide-react';
 import type { SellerCard, SellerProduct } from './SearchModal';
 import {
   PAYMENT_PROTECTION_PHONE_PARAM,
   PAYMENT_PROTECTION_URL,
+  CallLabel,
+  PaymentProtectedLink,
+  TrustSealMark,
+  distanceText,
   buildSpecView,
   formatBuyersServed,
   normalisePns,
@@ -214,21 +218,18 @@ export default function SellerCardV3({ seller }: SellerCardV3Props) {
     }
   }
 
-  // Distance beside the location: <50 km green, 50-150 km amber, >150 km slate
-  const km = Math.round(seller.distance);
-  const dist = seller.hasDist === false ? null
-    : km <= 0 ? { text: 'Same city', cls: 'text-emerald-600' }
-    : { text: `${km} km`, cls: km < 50 ? 'text-emerald-600' : km <= 150 ? 'text-amber-600' : 'text-slate-500' };
+  const kmText = distanceText(seller);
 
   // Buyer requirements that other products in this seller's catalogue cover (but the shown product does not)
   const coveredElsewhere = (seller.buyerSpecs ?? []).filter((b, bi) =>
     !focusFits.some(f => f.ok && f.question === b.question) && fits.some(fl => fl.some(f => f.ok && f.question === b.question)));
   // No spec matched on the shown product: fall back to the buyer's requirements so every card carries the line
   const dealsIn = (matchedFits.length === 0 ? (seller.buyerSpecs ?? []) : coveredElsewhere).map(b => b.answer).filter(Boolean).slice(0, 3);
-  const nameClass = 'block min-w-0 truncate text-center text-[15px] font-bold leading-tight text-slate-900';
+  const nameClass = 'block min-w-0 truncate px-9 text-center text-[15px] font-bold leading-tight text-slate-900';
 
   return (
-    <div className="relative flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm">
+    <div className="relative flex h-full flex-col rounded-2xl border border-slate-300 bg-white p-4 text-center shadow-sm">
+      {kmText && <span className="absolute right-4 top-4 text-[11px] font-medium text-slate-500">{kmText}</span>}
 
       {/* Seller facts */}
       {seller.paidUrl ? (
@@ -236,11 +237,10 @@ export default function SellerCardV3({ seller }: SellerCardV3Props) {
       ) : (
         <h3 title={seller.name} className={nameClass}>{seller.name}</h3>
       )}
-      <p className="mt-1 flex items-center justify-center gap-1 text-xs text-slate-500">
+      <p className="mt-1.5 flex items-center justify-center gap-1 text-xs text-slate-500">
         <MapPin className="h-3 w-3 flex-shrink-0" /><span className="truncate">{seller.city}</span>
-        {dist && <><span className="text-slate-300">·</span><span className={`flex-shrink-0 font-semibold ${dist.cls}`}>{dist.text}</span></>}
       </p>
-      <div className="mt-1.5 flex h-5 flex-nowrap items-center justify-center gap-x-2.5 whitespace-nowrap text-[11px] text-slate-700">
+      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] text-slate-700">
         {seller.reviews > 0 && (
           <span className="inline-flex items-center gap-1">
             <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
@@ -249,25 +249,13 @@ export default function SellerCardV3({ seller }: SellerCardV3Props) {
           </span>
         )}
         {seller.hasTrustSEAL && (
-          <span className="inline-flex items-center gap-1 font-semibold text-amber-700"><ShieldCheck className="h-3.5 w-3.5 text-amber-500" />TrustSEAL</span>
+          <span className="inline-flex items-center gap-1"><TrustSealMark className="h-4 w-4" /><span className="font-medium">TrustSEAL</span></span>
         )}
-        {seller.responseRate ? (
-          <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3 text-teal-600" /><span className="font-semibold text-slate-700">{seller.responseRate}% calls picked</span></span>
-        ) : null}
+        {seller.hasTrustSEAL && <PaymentProtectedLink href={payUrl} />}
       </div>
-      {/* Trust line: payment protection + social proof in one tight line */}
-      {seller.hasTrustSEAL && (
-        <p className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[11px] leading-snug text-slate-600">
-          {seller.hasTrustSEAL && (
-            <a href={payUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline underline-offset-2">
-              <ShieldCheck className="h-3 w-3 flex-shrink-0" />₹5 Lac payment protected*
-            </a>
-          )}
-        </p>
-      )}
 
       {/* Best-matching product: name, requirement fit, price + catalog depth on one row */}
-      <div className={`mt-2 border-t border-slate-100 pt-2 text-center ${items.length > 1 ? 'cursor-pointer' : ''}`} onClick={items.length > 1 ? e => { e.stopPropagation(); setSheetOpen(true); } : undefined}>
+      <div className={`mt-3.5 border-t border-slate-100 pt-3.5 text-center ${items.length > 1 ? 'cursor-pointer' : ''}`} onClick={items.length > 1 ? e => { e.stopPropagation(); setSheetOpen(true); } : undefined}>
         <p className="truncate text-xs font-semibold text-slate-800">
           {focus.url ? (
             <a href={focus.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} title={focus.name} className="hover:text-teal-700 hover:underline underline-offset-2">{focus.name}</a>
@@ -283,13 +271,13 @@ export default function SellerCardV3({ seller }: SellerCardV3Props) {
             {extraFits > 0 && <span className="px-1 py-0.5 text-[11px] text-slate-400">+{extraFits}</span>}
           </div>
         )}
-        <div className="mt-1 flex flex-col items-center">
+        <div className="mt-1.5 flex flex-col items-center">
           <p className="max-w-full truncate text-base font-bold leading-tight text-teal-700">
             {hasPrice ? <>{focus.price}{focus.priceUnit ? <span className="text-xs font-semibold text-slate-500">{focus.priceUnit}</span> : null}</> : <span className="text-sm font-semibold text-slate-500">Ask for price</span>}
           </p>
         </div>
         {items.length > 1 && (
-          <button type="button" onClick={e => { e.stopPropagation(); setSheetOpen(true); }} className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg border border-teal-200 bg-teal-50/60 px-2 py-1 text-[11px] font-semibold text-teal-700 hover:bg-teal-50">
+          <button type="button" onClick={e => { e.stopPropagation(); setSheetOpen(true); }} className="mt-2.5 flex w-full items-center justify-center gap-1 rounded-lg border border-teal-200 bg-teal-50/60 px-2 py-1 text-[11px] font-semibold text-teal-700 hover:bg-teal-50">
             <span className="truncate">See all {items.length} products{prices.length >= 2 && lo < hi ? <span className="font-medium text-teal-600"> · {short(lo)}–{short(hi)}</span> : null}</span>
             <ChevronRight className="h-3.5 w-3.5 flex-shrink-0" />
           </button>
@@ -297,32 +285,31 @@ export default function SellerCardV3({ seller }: SellerCardV3Props) {
       </div>
 
       {dealsIn.length > 0 && (
-        <p className="mt-1.5 truncate text-center text-[11px] text-slate-500">{shownFits.length > 0 ? 'Also deals in' : 'Deals in'} <span className="font-semibold text-slate-700">{dealsIn.join(', ')}</span></p>
+        <p className="mt-2.5 truncate text-center text-[11px] text-slate-500">{shownFits.length > 0 ? 'Also deals in' : 'Deals in'} <span className="font-semibold text-slate-700">{dealsIn.join(', ')}</span></p>
       )}
 
       {/* Social proof: last line before the CTAs */}
       {servedLine && (
-        <p className="mt-1.5 flex items-center justify-center gap-1 text-center text-[11px] leading-snug text-slate-700"><TrendingUp className="h-3 w-3 flex-shrink-0 text-slate-500" /><span>{servedLine}</span></p>
+        <p className="mt-2.5 text-center text-[11px] leading-snug text-slate-700">{servedLine}</p>
       )}
 
       {/* CTAs: the price enquiry is for the product shown above */}
-      <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] gap-2 pt-2">
+      <div className="mt-auto grid grid-cols-2 gap-2.5 pt-4">
         <button
           type="button"
           onClick={e => { e.stopPropagation(); setPriceAsked(true); }}
           disabled={priceAsked}
           title={`Best price for ${focus.name}`}
-          className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-white transition-colors ${priceAsked ? 'bg-emerald-600' : 'bg-teal-600 hover:bg-teal-700'}`}
+          className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold text-white transition-colors ${priceAsked ? 'bg-emerald-600' : 'bg-teal-600 hover:bg-teal-700'}`}
         >
           {priceAsked ? <><Check className="h-4 w-4 flex-shrink-0" strokeWidth={3} />Requested</> : <><MessageSquare className="h-4 w-4 flex-shrink-0" />Best Price</>}
         </button>
         <button
           type="button"
           onClick={handleCall}
-          className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition-colors ${callRevealed ? `border-transparent text-white ${copied ? 'bg-emerald-600' : 'bg-slate-900 hover:bg-slate-800'}` : 'border-teal-600 bg-white text-teal-700 hover:bg-teal-50'}`}
+          className={`flex min-w-0 items-center justify-center rounded-lg border px-2.5 py-2 text-[13px] font-semibold transition-colors ${callRevealed ? `border-transparent text-white ${copied ? 'bg-emerald-600' : 'bg-slate-900 hover:bg-slate-800'}` : 'border-teal-600 bg-white text-teal-700 hover:bg-teal-50'}`}
         >
-          <Phone className="h-4 w-4" />
-          {callRevealed ? (copied ? 'Copied' : seller.phone ?? 'Call') : 'Call'}
+          <CallLabel icon={<Phone className="h-4 w-4" />} rate={seller.responseRate} label={callRevealed ? (copied ? 'Copied' : seller.phone ?? 'Call') : 'Call'} />
         </button>
       </div>
 

@@ -1,7 +1,47 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MapPin, Star, ShieldCheck, Check, Phone, MessageSquare, TrendingUp, X } from 'lucide-react';
+import { MapPin, Star, Check, Phone, MessageSquare, X } from 'lucide-react';
 import type { SellerCard, SellerProduct } from './SearchModal';
+
+// Gold TrustSEAL badge mark
+export function TrustSealMark({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={`${className} flex-shrink-0`} aria-hidden="true">
+      <path d="M10 1.5 17 4v5.2c0 4.2-2.9 7.4-7 9.3-4.1-1.9-7-5.1-7-9.3V4z" fill="#F4B01E" />
+      <path d="m6.6 10.2 2.4 2.4 4.6-4.8" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Subtle "Payment Protected" (only for TrustSEAL sellers); links to the payment-safety page
+export function PaymentProtectedLink({ href }: { href: string }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-slate-700 hover:underline underline-offset-2">
+      <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true">
+        <circle cx="10" cy="10" r="9" fill="#1F8F6F" />
+        <path d="m5.8 10.3 2.8 2.8 5.6-5.8" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      Payment Protected
+    </a>
+  );
+}
+
+// Plain distance text ("182 km"); nothing when unknown or same city
+export function distanceText(seller: SellerCard): string | null {
+  if (seller.hasDist === false) return null;
+  const km = Math.round(seller.distance);
+  return km > 0 ? `${km} km` : null;
+}
+
+// Call CTA content: label with the "calls picked" stat as a small subtext
+export function CallLabel({ label, rate, icon }: { label: string; rate?: number; icon: React.ReactNode }) {
+  return (
+    <span className="flex flex-col items-center leading-tight">
+      <span className="flex items-center gap-1.5">{icon}{label}</span>
+      {rate ? <span className="mt-0.5 text-[10px] font-medium opacity-80">{rate}% calls picked</span> : null}
+    </span>
+  );
+}
 
 // Variant of the final-result seller card (enabled with ?card=v2). Centred, three tiers, no inner
 // divider lines (tiers are told apart by spacing and one light fill on the catalog):
@@ -179,7 +219,7 @@ function CatalogPanel({ seller, items, onClose, priceAsked, onBestPrice, callRev
     document.body,
   );
 }
-export default function SellerCardV2({ seller, ribbon, ribbonTone = 'teal', compact = false }: SellerCardV2Props) {
+export default function SellerCardV2({ seller, compact = false }: SellerCardV2Props) {
   const [callRevealed, setCallRevealed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [priceAsked, setPriceAsked] = useState(false);
@@ -328,24 +368,12 @@ export default function SellerCardV2({ seller, ribbon, ribbonTone = 'teal', comp
   const payPhone = normalisePns(seller.phone);
   const payUrl = payPhone ? `${PAYMENT_PROTECTION_URL}&${PAYMENT_PROTECTION_PHONE_PARAM}=${payPhone}` : PAYMENT_PROTECTION_URL;
 
-  const payPill = seller.hasTrustSEAL && (
-    <a
-      href={payUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={e => e.stopPropagation()}
-      className="inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 text-[10px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
-    >
-      <ShieldCheck className="h-3 w-3 flex-shrink-0" />
-      ₹5 Lac Payment Protection*
-    </a>
-  );
+  const payNode = seller.hasTrustSEAL && <PaymentProtectedLink href={payUrl} />;
 
-  const ribbonEl = ribbon && (
-    <span className={`absolute -top-2 left-3 rounded px-2 py-0.5 text-[10px] font-bold ${RIBBON_TONE[ribbonTone]}`}>
-      {ribbon}
-    </span>
-  );
+
+  const kmText = distanceText(seller);
+  const kmEl = kmText && <span className="absolute right-3.5 top-3.5 text-[11px] font-medium text-slate-500">{kmText}</span>;
+
 
   const call = (
     <button
@@ -357,8 +385,7 @@ export default function SellerCardV2({ seller, ribbon, ribbonTone = 'teal', comp
           : 'border-teal-600 bg-white text-teal-700 hover:bg-teal-50'
       }`}
     >
-      <Phone className="h-4 w-4" />
-      {callRevealed ? (copied ? 'Copied' : seller.phone ?? 'Call Now') : 'Call Now'}
+      <CallLabel icon={<Phone className="h-4 w-4" />} rate={seller.responseRate} label={callRevealed ? (copied ? 'Copied' : seller.phone ?? 'Call Now') : 'Call Now'} />
     </button>
   );
   const bestPrice = (
@@ -381,28 +408,31 @@ export default function SellerCardV2({ seller, ribbon, ribbonTone = 'teal', comp
       rel="noopener noreferrer"
       onClick={e => e.stopPropagation()}
       title={seller.name}
-      className="block min-w-0 truncate text-center text-[15px] font-bold leading-tight text-slate-900 hover:text-teal-700 hover:underline underline-offset-2"
+      className="block min-w-0 truncate px-9 text-center text-[15px] font-bold leading-tight text-slate-900 hover:text-teal-700 hover:underline underline-offset-2"
     >
       {seller.name}
     </a>
   ) : (
-    <h3 title={seller.name} className="min-w-0 truncate text-center text-[15px] font-bold leading-tight text-slate-900">{seller.name}</h3>
+    <h3 title={seller.name} className="min-w-0 truncate px-9 text-center text-[15px] font-bold leading-tight text-slate-900">{seller.name}</h3>
   );
 
   const dot = <span className="text-slate-300">·</span>;
 
   if (compact) {
     return (
-      <div className="relative flex flex-col rounded-xl border border-slate-200 bg-white p-3.5 text-center shadow-sm">
-        {ribbonEl}
+      <div className="relative flex flex-col rounded-xl border border-slate-300 bg-white p-3.5 text-center shadow-sm">
+        {kmEl}
         {nameNode}
         <div className="mt-0.5 flex flex-nowrap items-center justify-center gap-x-2.5 whitespace-nowrap text-[11px] text-slate-600">
           <span className="inline-flex min-w-0 items-center gap-0.5"><MapPin className="h-3 w-3 flex-shrink-0" /><span className="max-w-[80px] truncate">{seller.city}</span></span>
           {seller.reviews > 0 && <><span className="inline-flex items-center gap-0.5"><Star className="h-3 w-3 fill-amber-400 text-amber-400" /><span className="font-semibold text-slate-700">{seller.rating.toFixed(1)}</span><span className="text-slate-400">({seller.reviews})</span></span></>}
-          {seller.hasTrustSEAL && <><span className="inline-flex items-center gap-0.5 font-semibold text-amber-700"><ShieldCheck className="h-3 w-3 text-amber-500" />TrustSEAL</span></>}
-          {responseNode && <>{responseNode}</>}
         </div>
-        {payPill && <div className="mt-1.5 flex justify-center">{payPill}</div>}
+        {seller.hasTrustSEAL && (
+          <div className="mt-1.5 flex flex-nowrap items-center justify-center gap-x-2.5 whitespace-nowrap text-[11px] text-slate-700">
+            <span className="inline-flex items-center gap-1"><TrustSealMark className="h-3.5 w-3.5" /><span className="font-medium">TrustSEAL</span></span>
+            {payNode}
+          </div>
+        )}
 
         <div {...swipe} className="relative mt-3 rounded-lg bg-slate-100/80 p-2.5">
           <div className="overflow-hidden">
@@ -429,7 +459,7 @@ export default function SellerCardV2({ seller, ribbon, ribbonTone = 'teal', comp
 
         {servedLine && (
           <p className="mt-2 flex items-center justify-center gap-1 text-center text-[11px] text-slate-700">
-            <TrendingUp className="h-3 w-3 flex-shrink-0 text-slate-500" /><span>{servedLine}</span>
+            <span>{servedLine}</span>
           </p>
         )}
 
@@ -440,8 +470,8 @@ export default function SellerCardV2({ seller, ribbon, ribbonTone = 'teal', comp
   }
 
   return (
-    <div className="relative flex h-full flex-col items-stretch rounded-2xl border border-slate-200 bg-white p-3.5 text-center shadow-sm">
-      {ribbonEl}
+    <div className="relative flex h-full flex-col items-stretch rounded-2xl border border-slate-300 bg-white p-3.5 text-center shadow-sm">
+      {kmEl}
 
       {/* 1. Seller introduction + facts */}
       {nameNode}
@@ -457,10 +487,9 @@ export default function SellerCardV2({ seller, ribbon, ribbonTone = 'teal', comp
             <span className="text-slate-400">({seller.reviews})</span>
           </span>
         )}
-        {seller.hasTrustSEAL && <><span className="inline-flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5 text-amber-500" /><span className="font-semibold text-amber-700">TrustSEAL</span></span></>}
-        {responseNode}
+        {seller.hasTrustSEAL && <span className="inline-flex items-center gap-1"><TrustSealMark className="h-4 w-4" /><span className="font-medium">TrustSEAL</span></span>}
+        {payNode}
       </div>
-      <div className="mt-1.5 flex h-5 justify-center">{payPill}</div>
 
       {/* 2. Catalog glimpse: image left; name + specs right; price and thumbnails below */}
       <div {...swipe} className="relative mt-3.5 rounded-xl bg-slate-100/80 p-3.5 text-left">
@@ -492,7 +521,6 @@ export default function SellerCardV2({ seller, ribbon, ribbonTone = 'teal', comp
       <div className="mt-3 flex min-h-[36px] items-center justify-center text-xs text-slate-700">
         {servedLine && (
           <p className="flex items-center justify-center gap-1.5 text-center leading-snug">
-            <TrendingUp className="h-4 w-4 flex-shrink-0 text-slate-500" />
             <span>{servedLine}</span>
           </p>
         )}
