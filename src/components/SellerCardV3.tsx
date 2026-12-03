@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MapPin, Star, ShieldCheck, Check, Phone, MessageSquare, TrendingUp, ChevronRight, X } from 'lucide-react';
+import { MapPin, Star, ShieldCheck, Check, Phone, MessageSquare, TrendingUp, ChevronRight, X, Package } from 'lucide-react';
 import type { SellerCard, SellerProduct } from './SearchModal';
 import {
   PAYMENT_PROTECTION_PHONE_PARAM,
@@ -88,6 +88,16 @@ function CatalogSheet({ seller, items, order, focusIdx, onClose }: {
             return (
               <li key={`${it.name}-${n}`}>
                 <div className="flex items-start gap-3 px-4 py-3 text-left">
+                  {(() => {
+                    const thumb = <>
+                      <Package className="h-5 w-5 text-slate-300" />
+                      {it.image && !it.noImage && <img src={it.image} alt={it.name} loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain" onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />}
+                    </>;
+                    const box = 'relative flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-100 bg-slate-50';
+                    return it.url
+                      ? <a href={it.url} target="_blank" rel="noopener noreferrer" aria-label={it.name} className={box}>{thumb}</a>
+                      : <div className={box}>{thumb}</div>;
+                  })()}
                   <div className="min-w-0 flex-1">
                     {it.url ? (
                       <a href={it.url} target="_blank" rel="noopener noreferrer" className="line-clamp-2 text-xs font-semibold text-slate-800 hover:text-teal-700 hover:underline">{it.name}</a>
