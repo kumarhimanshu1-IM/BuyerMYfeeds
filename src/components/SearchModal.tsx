@@ -556,6 +556,8 @@ const [localOnly, setLocalOnly] = useState(false);
   const [nearbySellers, setNearbySellers] = useState<SellerCard[]>([]);
   // v2/v3 results: shown when top_nearest_message is non-null (no sellers within 200 km)
   const [nearestNotice, setNearestNotice] = useState<string | null>(null);
+  // True when the response carried top_nearest_sellers / top_overall_sellers: one list, no Top Picks / Nearby tabs
+  const [tieredMode, setTieredMode] = useState(false);
   const displayedSellers = sellers.slice(0, visibleCount);
   const hasMoreSellers = visibleCount < sellers.length;
   const noResults = bestMatchId !== null && !isFinding && displayedSellers.length === 0;
@@ -666,6 +668,7 @@ const [localOnly, setLocalOnly] = useState(false);
     setTopPicks([]);
     setNearbySellers([]);
     setNearestNotice(null);
+    setTieredMode(false);
     setBestMatchId(null);
     setMatchedFilters([]);
     setMatchedCity('');
@@ -708,7 +711,7 @@ const [localOnly, setLocalOnly] = useState(false);
     setCuratedError(null);
     // Buyer already told us they only want nearby sellers — land them on the
     // Nearest tab instead of Best Match, so the curated screen matches that intent.
-    setShowNearby(!USE_CARD_V2 && localOnly);
+    setShowNearby(false);
     setNearestNotice(null);
 
     const specifications: SpecAnswer[] = specSections
@@ -831,7 +834,8 @@ const [localOnly, setLocalOnly] = useState(false);
       // top_overall_sellers (no duplicates); at most 6 cards. No tabs.
       let mapped: SellerCard[];
       let mappedNearby: SellerCard[];
-      if (USE_CARD_V2 && tiered) {
+      setTieredMode(!!tiered);
+      if (tiered) {
         const MAX_CARDS = 6;
         const picks = tiered.nearest.slice(0, MAX_CARDS);
         if (tiered.nearest.length < 5) {
@@ -1329,6 +1333,7 @@ const [localOnly, setLocalOnly] = useState(false);
                 topPicks={topPicks}
                 nearbySellers={nearbySellers}
                 notice={nearestNotice}
+                tieredMode={tieredMode}
                 showNearby={showNearby}
                 setShowNearby={setShowNearby}
                 bestMatchId={bestMatchId}
@@ -1992,6 +1997,7 @@ function SpecFilterList({
 
 interface ResultsCarouselProps {
   notice?: string | null;
+  tieredMode?: boolean;
   topPicks: SellerCard[];
   nearbySellers: SellerCard[];
   showNearby: boolean;
@@ -2048,7 +2054,7 @@ const FEEDBACK_QUESTION: Record<FeedbackVote, string> = {
 };
 
 function ResultsCarousel({
-  notice, topPicks, nearbySellers, showNearby, setShowNearby,
+  notice, tieredMode, topPicks, nearbySellers, showNearby, setShowNearby,
   bestMatchId, priceRequestedIds, setPriceRequestedIds,
   quantityValue, quantityUnit, quantityUnits,
   setQuantityValue, setQuantityUnit, resultSpecChips,
@@ -2201,7 +2207,7 @@ function ResultsCarousel({
       return { ribbon: seller ? nearbyRibbonLabel(seller) : undefined, ribbonTone: idx === 0 ? 'teal' : 'slate' };
     }
     // v2/v3 card: Same City / X km away (no Best Overall / Nearby Seller ribbons; there is no tab any more)
-    if (USE_CARD_V2) {
+    if (USE_CARD_V2 || tieredMode) {
       const seller = list[carouselPage * CARDS_PER_PAGE + idx];
       return { ribbon: seller ? nearbyRibbonLabel(seller) : undefined, ribbonTone: 'teal' };
     }
@@ -2328,7 +2334,7 @@ function ResultsCarousel({
       )}
 
       {/* Line 3 — Top Picks / Nearby Sellers toggle (v2/v3: no toggle, only the fallback notice) */}
-      {USE_CARD_V2 ? (
+      {USE_CARD_V2 || tieredMode ? (
         notice ? (
           <p className="mx-4 mt-2 flex-shrink-0 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">{notice}</p>
         ) : null
@@ -2364,7 +2370,7 @@ function ResultsCarousel({
               if (showNearby) {
                 return { ribbon: nearbyRibbonLabel(seller), ribbonTone: (idx === 0 ? 'teal' : 'slate') as 'teal' | 'slate' };
               }
-              if (USE_CARD_V2) return { ribbon: nearbyRibbonLabel(seller), ribbonTone: 'teal' as const };
+              if (USE_CARD_V2 || tieredMode) return { ribbon: nearbyRibbonLabel(seller), ribbonTone: 'teal' as const };
               if (idx === 0) return { ribbon: 'Best Overall', ribbonTone: 'amber' as const };
               const sameCityCount = list.filter(s => s.city === seller.city).length;
               if (sameCityCount >= 2) return { ribbon: 'Nearby Seller', ribbonTone: 'teal' as const };
