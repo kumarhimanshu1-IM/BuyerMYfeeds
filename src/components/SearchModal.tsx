@@ -857,7 +857,7 @@ const [localOnly, setLocalOnly] = useState(false);
       setSellers(mapped);
       setTopPicks(mapped);
       setNearbySellers(mappedNearby);
-      setBestMatchId(USE_CARD_V2 && tiered ? null : (mapped[0]?.id ?? null));
+      setBestMatchId(mapped[0]?.id ?? null); // tiered mode never flags isBestMatch, so no badge
       setMatchedFilters(filtersForThisRun);
       setMatchedCity(cityForThisRun);
       setVisibleCount(9);
@@ -1002,7 +1002,7 @@ const [localOnly, setLocalOnly] = useState(false);
           <div className="hidden md:flex flex-shrink-0 items-center gap-3 px-4 py-1.5 bg-amber-50 border-b border-amber-100">
             <span className="flex items-center gap-1.5 text-xs font-medium text-amber-800 min-w-0">
               <Info className="w-3.5 h-3.5 flex-shrink-0" />
-              <span className="truncate">See sellers matching your updated requirement</span>
+              <span className="truncate">{selectedCity !== matchedCity ? `Location changed to ${selectedCity}. Update results for this city` : 'See sellers matching your updated requirement'}</span>
             </span>
             <button
               type="button"
