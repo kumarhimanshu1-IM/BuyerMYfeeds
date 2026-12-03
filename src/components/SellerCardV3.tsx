@@ -194,7 +194,8 @@ export default function SellerCardV3({ seller }: SellerCardV3Props) {
   // Buyer requirements that other products in this seller's catalogue cover (but the shown product does not)
   const coveredElsewhere = (seller.buyerSpecs ?? []).filter((b, bi) =>
     !focusFits.some(f => f.ok && f.question === b.question) && fits.some(fl => fl.some(f => f.ok && f.question === b.question)));
-  const dealsIn = coveredElsewhere.map(b => b.answer).slice(0, 3);
+  // No spec matched on the shown product: fall back to the buyer's requirements so every card carries the line
+  const dealsIn = (matchedFits.length === 0 ? (seller.buyerSpecs ?? []) : coveredElsewhere).map(b => b.answer).filter(Boolean).slice(0, 3);
   const nameClass = 'block min-w-0 truncate text-center text-[15px] font-bold leading-tight text-slate-900';
 
   return (
