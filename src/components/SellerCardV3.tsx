@@ -57,12 +57,11 @@ function fitFor(specs: Record<string, string> | undefined, buyer: Buyer | undefi
   return out.sort((a, b) => Number(b.ok) - Number(a.ok));
 }
 
-function CatalogSheet({ seller, items, order, focusIdx, onPick, onClose }: {
+function CatalogSheet({ seller, items, order, focusIdx, onClose }: {
   seller: SellerCard;
   items: SellerProduct[];
   order: number[];
   focusIdx: number;
-  onPick: (n: number) => void;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -77,7 +76,7 @@ function CatalogSheet({ seller, items, order, focusIdx, onPick, onClose }: {
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-slate-900">{seller.name}</p>
-            <p className="text-xs text-slate-500">{items.length} products · pick one to get its price</p>
+            <p className="text-xs text-slate-500">{items.length} products</p>
           </div>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
         </div>
@@ -87,7 +86,7 @@ function CatalogSheet({ seller, items, order, focusIdx, onPick, onClose }: {
             const specs = buildSpecView(it.specs, seller.buyerSpecs).slice(0, 3);
             const hasP = it.price && it.price !== 'Ask for price';
             return (
-              <li key={`${it.name}-${n}`} className={n === focusIdx ? 'bg-teal-50/50' : ''}>
+              <li key={`${it.name}-${n}`}>
                 <div className="flex items-start gap-3 px-4 py-3 text-left">
                   <div className="min-w-0 flex-1">
                     {it.url ? (
@@ -97,16 +96,21 @@ function CatalogSheet({ seller, items, order, focusIdx, onPick, onClose }: {
                     )}
                     <div className="mt-1 space-y-0.5 text-[11px] leading-snug">
                       {specs.map(r => (
-                        <p key={r.key} className={`truncate ${r.match ? '-mx-1 rounded bg-teal-100 px-1 text-teal-800' : 'text-slate-600'}`}>
-                          {r.match && <Check className="mr-0.5 inline h-3 w-3" strokeWidth={3} />}
-                          <span className={r.match ? 'opacity-80' : 'text-slate-400'}>{r.key}:</span> <span className="font-medium">{r.value}</span>
+                        <p key={r.key} className="truncate">
+                          {r.match ? (
+                            <span className="inline-flex max-w-full items-center rounded bg-teal-100 px-1 py-px text-teal-800">
+                              <Check className="mr-0.5 h-3 w-3 flex-shrink-0" strokeWidth={3} />
+                              <span className="truncate"><span className="opacity-80">{r.key}:</span> <span className="font-semibold">{r.value}</span></span>
+                            </span>
+                          ) : (
+                            <span className="text-slate-600"><span className="text-slate-400">{r.key}:</span> <span className="font-medium">{r.value}</span></span>
+                          )}
                         </p>
                       ))}
                     </div>
                   </div>
-                  <div className="flex flex-shrink-0 flex-col items-end gap-1.5">
+                  <div className="flex flex-shrink-0 flex-col items-end">
                     <p className="text-sm font-bold text-teal-700">{hasP ? <>{it.price}<span className="text-[10px] font-semibold text-slate-500">{it.priceUnit}</span></> : <span className="text-xs font-semibold text-slate-500">Ask for price</span>}</p>
-                    <button type="button" onClick={() => onPick(n)} className="rounded-md border border-teal-600 px-2 py-0.5 text-[11px] font-semibold text-teal-700 hover:bg-teal-50">{n === focusIdx ? 'Selected' : 'Select'}</button>
                   </div>
                 </div>
               </li>
@@ -298,7 +302,7 @@ export default function SellerCardV3({ seller }: SellerCardV3Props) {
       </div>
 
       {sheetOpen && (
-        <CatalogSheet seller={seller} items={items} order={order} focusIdx={focusIdx} onPick={n => { setPicked(n); setPriceAsked(false); setSheetOpen(false); }} onClose={() => setSheetOpen(false)} />
+        <CatalogSheet seller={seller} items={items} order={order} focusIdx={focusIdx} onClose={() => setSheetOpen(false)} />
       )}
     </div>
   );
