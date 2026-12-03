@@ -554,7 +554,7 @@ const [localOnly, setLocalOnly] = useState(false);
   });
 
   const [nearbySellers, setNearbySellers] = useState<SellerCard[]>([]);
-  // v2/v3 results: shown when the pipeline found no sellers within 200 km (top_nearest_message is null)
+  // v2/v3 results: shown when top_nearest_message is non-null (no sellers within 200 km)
   const [nearestNotice, setNearestNotice] = useState<string | null>(null);
   const displayedSellers = sellers.slice(0, visibleCount);
   const hasMoreSellers = visibleCount < sellers.length;
@@ -844,7 +844,8 @@ const [localOnly, setLocalOnly] = useState(false);
         }
         mapped = mapCuratedSellersToCards(picks, mcatId, specifications, cityForThisRun);
         mappedNearby = [];
-        setNearestNotice(tiered.message === null ? 'No sellers found within 200 km. Showing top overall sellers.' : null);
+        // top_nearest_message: null -> local sellers available (no notice); non-null -> none within 200 km
+        setNearestNotice(typeof tiered.message === 'string' ? 'No sellers found within 200 km. Showing top overall sellers.' : null);
       } else {
         mapped = mapCuratedSellersToCards(rankedByRank, mcatId, specifications, cityForThisRun);
         if (mapped.length > 0) {
