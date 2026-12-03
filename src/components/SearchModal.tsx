@@ -2448,7 +2448,7 @@ function ResultsCarousel({
       </div>
 
       {/* Desktop — 4 cards per page, with edge-overlay nav arrows on whichever side has more */}
-      <div className="hidden md:block px-3 pt-3 pb-2 flex-shrink-0">
+      <div className="hidden md:block px-3 pb-2 flex-shrink-0">
         {USE_CARD_V2 || tieredMode ? (
           <div className="relative">
             {!stripEdge.start && (
@@ -2478,7 +2478,7 @@ function ResultsCarousel({
               {list.map((seller, idx) => {
                 const { ribbon, ribbonTone } = ribbonFor(idx);
                 return (
-                  <div key={seller.id} className="flex-none snap-start" style={{ width: 'calc((100% - 30px) / 3.5)' }}>
+                  <div key={seller.id} className="flex-none snap-start" style={{ width: USE_CARD_V2 ? 'calc((100% - 30px) / 3.5)' : 'calc((100% - 30px) / 4)' }}>
                     <FinalResultCard
                       seller={seller}
                       isBestMatch={!showNearby && seller.id === bestMatchId && !!seller.isBestMatch}
