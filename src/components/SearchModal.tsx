@@ -61,6 +61,7 @@ export interface SellerCard {
   askPrice?: boolean;
   phone?: string;
   distance: number;
+  hasDist?: boolean;
   // One real signal (responsiveness / demand) backing why this seller is a strong pick
   matchHighlight?: string;
   // All of this seller's products in the buyer's category. Omitted/empty = single product
@@ -225,7 +226,8 @@ function highlightIcon(text: string) {
 
 // Nearby Sellers tab ribbon: "Same city" when the seller is in the buyer's city (dist 0),
 // otherwise how far away they are.
-function nearbyRibbonLabel(seller: SellerCard): string {
+function nearbyRibbonLabel(seller: SellerCard): string | undefined {
+  if (seller.hasDist === false) return undefined; // distance not in the response: no label rather than a wrong 'Same City'
   const km = Math.round(seller.distance);
   return km <= 0 ? 'Same City' : `${km} km away`;
 }
@@ -405,6 +407,7 @@ function mapCuratedSellersToCards(list: CuratedSeller[], buyerMcatId?: string, b
       askPrice: !s.price_formatted,
       phone: s.pns || undefined, // seller contact, already in 0xxxxxxxxxx format
       distance: s.dist_km ?? 0,
+      hasDist: s.dist_km != null,
       matchHighlight: (() => {
         const blMcat6m = extractBlMcat6m(s);
         return blMcat6m !== null ? `${blMcat6m} buyers served in 6m` : s.boost_reason;
@@ -2208,8 +2211,11 @@ function ResultsCarousel({
       const seller = list[carouselPage * CARDS_PER_PAGE + idx];
       return { ribbon: seller ? nearbyRibbonLabel(seller) : undefined, ribbonTone: idx === 0 ? 'teal' : 'slate' };
     }
-    // v2 card: no ribbons on Top Picks (only the Nearby Sellers tab shows Same city / X kms away)
-    if (USE_CARD_V2) return { ribbon: undefined, ribbonTone: 'teal' };
+    // v2/v3 card: Same City / X km away (no Best Overall / Nearby Seller ribbons; there is no tab any more)
+    if (USE_CARD_V2) {
+      const seller = list[carouselPage * CARDS_PER_PAGE + idx];
+      return { ribbon: seller ? nearbyRibbonLabel(seller) : undefined, ribbonTone: 'teal' };
+    }
     if (idx === 0 && carouselPage === 0) return { ribbon: 'Best Overall', ribbonTone: 'amber' };
     const seller = list[carouselPage * CARDS_PER_PAGE + idx];
     const pageStart = carouselPage * CARDS_PER_PAGE;
@@ -2369,7 +2375,7 @@ function ResultsCarousel({
               if (showNearby) {
                 return { ribbon: nearbyRibbonLabel(seller), ribbonTone: (idx === 0 ? 'teal' : 'slate') as 'teal' | 'slate' };
               }
-              if (USE_CARD_V2) return { ribbon: undefined, ribbonTone: 'teal' as const };
+              if (USE_CARD_V2) return { ribbon: nearbyRibbonLabel(seller), ribbonTone: 'teal' as const };
               if (idx === 0) return { ribbon: 'Best Overall', ribbonTone: 'amber' as const };
               const sameCityCount = list.filter(s => s.city === seller.city).length;
               if (sameCityCount >= 2) return { ribbon: 'Nearby Seller', ribbonTone: 'teal' as const };
