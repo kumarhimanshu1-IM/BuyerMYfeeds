@@ -2448,7 +2448,7 @@ function ResultsCarousel({
       </div>
 
       {/* Desktop — 4 cards per page, with edge-overlay nav arrows on whichever side has more */}
-      <div className="hidden md:block px-3 pb-2 flex-shrink-0">
+      <div className="hidden md:block px-3 pt-3 pb-2 flex-shrink-0">
         {USE_CARD_V2 || tieredMode ? (
           <div className="relative">
             {!stripEdge.start && (
@@ -2478,8 +2478,9 @@ function ResultsCarousel({
               {list.map((seller, idx) => {
                 const { ribbon, ribbonTone } = ribbonFor(idx);
                 return (
-                  <div key={seller.id} className="flex-none snap-start" style={{ width: USE_CARD_V2 ? 'calc((100% - 30px) / 3.5)' : 'calc((100% - 30px) / 4)' }}>
+                  <div key={seller.id} className="flex flex-none snap-start flex-col" style={{ width: 'calc((100% - 30px) / 3.5)' }}>
                     <FinalResultCard
+                      photoHeight={USE_CARD_V2 ? undefined : 250}
                       seller={seller}
                       isBestMatch={!showNearby && seller.id === bestMatchId && !!seller.isBestMatch}
                       priceRequested={priceRequestedIds.includes(seller.id)}
@@ -2683,7 +2684,7 @@ function FinalResultCardV1({ seller, priceRequested, onAskPrice, ribbon, ribbonT
   }
 
   return (
-    <div className={`flex gap-3 rounded-xl border border-slate-200 bg-white overflow-hidden p-3 ${compact ? 'flex-row' : 'flex-row md:flex-col md:gap-0 md:p-0'}`}>
+    <div className={`flex gap-3 rounded-xl border border-slate-200 bg-white overflow-hidden p-3 ${compact ? 'flex-row' : 'flex-row md:flex-col md:gap-0 md:p-0 md:flex-1'}`}>
       {/* Photo — fixed thumbnail on msite, full-width square on desktop (unless compact forces the msite layout) */}
       <div
         className={`relative overflow-hidden bg-slate-100 flex-shrink-0 ${
