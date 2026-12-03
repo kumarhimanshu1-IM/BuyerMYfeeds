@@ -1816,18 +1816,6 @@ function LocationRow({
           </div>
         )}
       </div>
-      <label
-        title={`Show only sellers based in ${selectedCity}`}
-        className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer whitespace-nowrap"
-      >
-        <input
-          type="checkbox"
-          checked={localOnly}
-          onChange={e => setLocalOnly(e.target.checked)}
-          className="w-3.5 h-3.5 accent-teal-600 cursor-pointer"
-        />
-        Local only
-      </label>
     </div>
   );
 }

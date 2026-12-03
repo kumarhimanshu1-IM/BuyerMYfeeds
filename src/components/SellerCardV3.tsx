@@ -5,7 +5,6 @@ import type { SellerCard, SellerProduct } from './SearchModal';
 import {
   PAYMENT_PROTECTION_PHONE_PARAM,
   PAYMENT_PROTECTION_URL,
-  RIBBON_TONE,
   buildSpecView,
   formatBuyersServed,
   normalisePns,
@@ -120,7 +119,7 @@ function CatalogSheet({ seller, items, order, focusIdx, onPick, onClose }: {
   );
 }
 
-export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: SellerCardV3Props) {
+export default function SellerCardV3({ seller }: SellerCardV3Props) {
   const [callRevealed, setCallRevealed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [priceAsked, setPriceAsked] = useState(false);
@@ -186,14 +185,20 @@ export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: Se
     }
   }
 
-  const dot = <span className="text-slate-300">·</span>;
+  // Distance beside the location: <50 km green, 50-150 km amber, >150 km slate
+  const km = Math.round(seller.distance);
+  const dist = seller.hasDist === false ? null
+    : km <= 0 ? { text: 'Same city', cls: 'text-emerald-600' }
+    : { text: `${km} km`, cls: km < 50 ? 'text-emerald-600' : km <= 150 ? 'text-amber-600' : 'text-slate-500' };
+
+  // Buyer requirements that other products in this seller's catalogue cover (but the shown product does not)
+  const coveredElsewhere = (seller.buyerSpecs ?? []).filter((b, bi) =>
+    !focusFits.some(f => f.ok && f.question === b.question) && fits.some(fl => fl.some(f => f.ok && f.question === b.question)));
+  const dealsIn = coveredElsewhere.map(b => b.answer).slice(0, 3);
   const nameClass = 'block min-w-0 truncate text-center text-[15px] font-bold leading-tight text-slate-900';
 
   return (
     <div className="relative flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm">
-      {ribbon && (
-        <span className={`absolute -top-2 left-3 rounded px-2 py-0.5 text-[10px] font-bold ${RIBBON_TONE[ribbonTone]}`}>{ribbon}</span>
-      )}
 
       {/* Seller facts */}
       {seller.paidUrl ? (
@@ -201,11 +206,11 @@ export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: Se
       ) : (
         <h3 title={seller.name} className={nameClass}>{seller.name}</h3>
       )}
-      <p className="mt-1 hidden items-center justify-center gap-1 text-xs text-slate-500 md:flex">
+      <p className="mt-1 flex items-center justify-center gap-1 text-xs text-slate-500">
         <MapPin className="h-3 w-3 flex-shrink-0" /><span className="truncate">{seller.city}</span>
+        {dist && <><span className="text-slate-300">·</span><span className={`flex-shrink-0 font-semibold ${dist.cls}`}>{dist.text}</span></>}
       </p>
-      <div className="mt-1 flex h-5 flex-nowrap items-center justify-center gap-x-2.5 whitespace-nowrap text-[11px] text-slate-600 md:mt-2 md:text-slate-700">
-        <span className="inline-flex min-w-0 items-center gap-0.5 md:hidden"><MapPin className="h-3 w-3 flex-shrink-0" /><span className="max-w-[80px] truncate">{seller.city}</span></span>
+      <div className="mt-1.5 flex h-5 flex-nowrap items-center justify-center gap-x-2.5 whitespace-nowrap text-[11px] text-slate-700">
         {seller.reviews > 0 && (
           <span className="inline-flex items-center gap-1">
             <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
@@ -221,21 +226,18 @@ export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: Se
         ) : null}
       </div>
       {/* Trust line: payment protection + social proof in one tight line */}
-      {(seller.hasTrustSEAL || servedLine) && (
+      {seller.hasTrustSEAL && (
         <p className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[11px] leading-snug text-slate-600">
           {seller.hasTrustSEAL && (
             <a href={payUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline underline-offset-2">
               <ShieldCheck className="h-3 w-3 flex-shrink-0" />₹5 Lac payment protected*
             </a>
           )}
-          {servedLine && (
-            <span className="inline-flex items-center gap-1"><TrendingUp className="h-3 w-3 flex-shrink-0 text-slate-500" /><span>{servedLine}</span></span>
-          )}
         </p>
       )}
 
       {/* Best-matching product: name, requirement fit, price + catalog depth on one row */}
-      <div className="mt-2 border-t border-slate-100 pt-2 text-center">
+      <div className={`mt-2 border-t border-slate-100 pt-2 text-center ${items.length > 1 ? 'cursor-pointer' : ''}`} onClick={items.length > 1 ? e => { e.stopPropagation(); setSheetOpen(true); } : undefined}>
         <p className="truncate text-xs font-semibold text-slate-800">
           {focus.url ? (
             <a href={focus.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} title={focus.name} className="hover:text-teal-700 hover:underline underline-offset-2">{focus.name}</a>
@@ -255,13 +257,23 @@ export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: Se
           <p className="max-w-full truncate text-base font-bold leading-tight text-teal-700">
             {hasPrice ? <>{focus.price}{focus.priceUnit ? <span className="text-xs font-semibold text-slate-500">{focus.priceUnit}</span> : null}</> : <span className="text-sm font-semibold text-slate-500">Ask for price</span>}
           </p>
-          {items.length > 1 && (
-            <button type="button" onClick={e => { e.stopPropagation(); setSheetOpen(true); }} title={range ?? undefined} className="mt-0.5 inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-[11px] font-semibold text-teal-700">
-              {items.length} products{prices.length >= 2 && lo < hi ? <span className="font-medium text-slate-500"> · {short(lo)}–{short(hi)}</span> : null}<ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          )}
         </div>
+        {items.length > 1 && (
+          <button type="button" onClick={e => { e.stopPropagation(); setSheetOpen(true); }} className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-lg border border-teal-200 bg-teal-50/60 px-2 py-1 text-[11px] font-semibold text-teal-700 hover:bg-teal-50">
+            <span className="truncate">See all {items.length} products{prices.length >= 2 && lo < hi ? <span className="font-medium text-teal-600"> · {short(lo)}–{short(hi)}</span> : null}</span>
+            <ChevronRight className="h-3.5 w-3.5 flex-shrink-0" />
+          </button>
+        )}
       </div>
+
+      {dealsIn.length > 0 && (
+        <p className="mt-1.5 truncate text-center text-[11px] text-slate-500">{shownFits.length > 0 ? 'Also deals in' : 'Deals in'} <span className="font-semibold text-slate-700">{dealsIn.join(', ')}</span></p>
+      )}
+
+      {/* Social proof: last line before the CTAs */}
+      {servedLine && (
+        <p className="mt-1.5 flex items-center justify-center gap-1 text-center text-[11px] leading-snug text-slate-700"><TrendingUp className="h-3 w-3 flex-shrink-0 text-slate-500" /><span>{servedLine}</span></p>
+      )}
 
       {/* CTAs: the price enquiry is for the product shown above */}
       <div className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] gap-2 pt-2">
