@@ -141,11 +141,11 @@ export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: Se
   const focusIdx = picked ?? autoIdx;
   const focus = items[focusIdx];
   const focusFits = fits[focusIdx];
-  const tag = picked != null ? 'Your pick' : hasBuyerSpecs && bestMatch > 0 ? 'Best match' : items.length > 1 ? 'Lowest price' : null;
 
-  const shownFits = focusFits.slice(0, 4);
-  const extraFits = focusFits.length - shownFits.length;
-  const neutralSpecs = !hasBuyerSpecs ? Object.entries(focus.specs ?? {}).slice(0, 2) : [];
+  // Only the specs this product covers are shown (no chips for ones it doesn't)
+  const matchedFits = focusFits.filter(f => f.ok);
+  const shownFits = matchedFits.slice(0, 4);
+  const extraFits = matchedFits.length - shownFits.length;
   const hasPrice = focus.price && focus.price !== 'Ask for price';
 
   // Catalog depth + price range across the seller's products
@@ -209,7 +209,7 @@ export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: Se
           <span className="inline-flex items-center gap-1 font-semibold text-amber-700"><ShieldCheck className="h-3.5 w-3.5 text-amber-500" />TrustSEAL</span>
         )}
         {seller.responseRate ? (
-          <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3 text-teal-600" /><span className="font-semibold text-slate-700">{seller.responseRate}% response rate</span></span>
+          <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3 text-teal-600" /><span className="font-semibold text-slate-700">{seller.responseRate}% calls picked</span></span>
         ) : null}
       </div>
       {seller.hasTrustSEAL && (
@@ -222,27 +222,19 @@ export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: Se
 
       {/* Best-matching product: name, requirement fit, price, catalog depth */}
       <div className="mt-2.5 rounded-xl bg-slate-100/80 p-2.5 text-left">
-        {tag && <p className={`text-[10px] font-bold uppercase tracking-wide ${tag === 'Lowest price' ? 'text-slate-500' : 'text-teal-700'}`}>{tag}</p>}
         <p className="truncate text-xs font-semibold text-slate-800">
           {focus.url ? (
             <a href={focus.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} title={focus.name} className="hover:text-teal-700 hover:underline underline-offset-2">{focus.name}</a>
           ) : focus.name}
         </p>
-        {(shownFits.length > 0 || neutralSpecs.length > 0) && (
+        {shownFits.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1">
-            {shownFits.map(f => f.ok ? (
+            {shownFits.map(f => (
               <span key={f.question} className="inline-flex max-w-full items-center gap-0.5 rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
                 <Check className="h-3 w-3 flex-shrink-0" strokeWidth={3} /><span className="truncate">{f.label}</span>
               </span>
-            ) : (
-              <span key={f.question} title={`Ask the seller about ${f.question}`} className="inline-flex max-w-full items-center rounded-full bg-white px-2 py-0.5 text-[11px] text-slate-500 ring-1 ring-slate-200">
-                <span className="truncate">{f.label} ?</span>
-              </span>
             ))}
             {extraFits > 0 && <span className="px-1 py-0.5 text-[11px] text-slate-400">+{extraFits}</span>}
-            {neutralSpecs.map(([k, v]) => (
-              <span key={k} className="inline-flex max-w-full items-center rounded-full bg-white px-2 py-0.5 text-[11px] text-slate-600 ring-1 ring-slate-200"><span className="truncate">{k}: {v}</span></span>
-            ))}
           </div>
         )}
         <div className="mt-2 flex items-end justify-between gap-2">
@@ -271,10 +263,10 @@ export default function SellerCardV3({ seller, ribbon, ribbonTone = 'teal' }: Se
           type="button"
           onClick={e => { e.stopPropagation(); setPriceAsked(true); }}
           disabled={priceAsked}
-          title={`Get price for ${focus.name}`}
+          title={`Best price for ${focus.name}`}
           className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold text-white transition-colors ${priceAsked ? 'bg-emerald-600' : 'bg-teal-600 hover:bg-teal-700'}`}
         >
-          {priceAsked ? <><Check className="h-4 w-4 flex-shrink-0" strokeWidth={3} />Requested</> : <><MessageSquare className="h-4 w-4 flex-shrink-0" /><span className="truncate">Get price for {focus.name}</span></>}
+          {priceAsked ? <><Check className="h-4 w-4 flex-shrink-0" strokeWidth={3} />Requested</> : <><MessageSquare className="h-4 w-4 flex-shrink-0" />Best Price</>}
         </button>
         <button
           type="button"

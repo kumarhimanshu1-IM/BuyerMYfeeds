@@ -295,7 +295,7 @@ export default function SellerCardV2({ seller, ribbon, ribbonTone = 'teal', comp
   const responseNode = seller.responseRate ? (
     <span className="inline-flex items-center gap-1 whitespace-nowrap">
       <Phone className="h-3 w-3 text-teal-600" />
-      <span className="font-semibold text-slate-700">{seller.responseRate}% response rate</span>
+      <span className="font-semibold text-slate-700">{seller.responseRate}% calls picked</span>
     </span>
   ) : null;
 
